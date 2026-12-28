@@ -54,7 +54,7 @@ export default function Notifications() {
     return <Skeleton label='Loading notifications' />
   }
   if (error) {
-    return <p className='text-red-500'>{error}</p>
+    return <p role='alert' className='text-red-500'>{error}</p>
   }
 
   // Helper to navigate based on linkType and linkId
@@ -62,12 +62,13 @@ export default function Notifications() {
     async function markSeen() {
       try {
         const token = localStorage.getItem('token')
-        await fetch(`/api/notifications/${n.id}/seen`, {
+        const response = await fetch(`/api/notifications/${n.id}/seen`, {
           method: 'PUT',
           headers: { Authorization: `Bearer ${token}` },
         })
+        if (response.ok) setNotifications(previous => previous.map(item => item.id === n.id ? { ...item, seen: true } : item))
       } catch (err) {
-        // ignore
+        // preserve state if request fails
       }
     }
     markSeen()
@@ -93,9 +94,9 @@ export default function Notifications() {
         {notifications.map((n) => (
           <li
             key={n.id}
-            className='p-3 border rounded flex flex-wrap items-center justify-between cursor-pointer hover:bg-opacity-50 hover:bg-gray-700 transition'
-            onClick={() => handleNavigate(n)}
+            className='border rounded'
           >
+            <button type='button' className='w-full p-3 flex flex-wrap items-center justify-between gap-2 text-left hover-surface' onClick={() => handleNavigate(n)}>
             <div>
               <p
                 className='text-sm'
@@ -108,10 +109,11 @@ export default function Notifications() {
               </p>
             </div>
             {!n.seen && (
-              <span className='text-xs px-2 py-0.5 rounded' style={{ backgroundColor: 'var(--primary)', color: '#fff' }}>
+              <span className='text-xs px-2 py-0.5 rounded' style={{ backgroundColor: 'var(--primary)', color: 'var(--on-primary)' }}>
                 New
               </span>
             )}
+            </button>
           </li>
         ))}
       </ul>

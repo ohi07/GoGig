@@ -53,7 +53,7 @@ export default function Inbox() {
     return <Skeleton label='Loading inbox' />
   }
   if (error) {
-    return <p className='text-red-500'>{error}</p>
+    return <p role='alert' className='text-red-500'>{error}</p>
   }
 
   return (
@@ -66,7 +66,7 @@ export default function Inbox() {
           const snippet = last.text ? (last.text.length > 50 ? last.text.slice(0, 50) + '…' : last.text) : ''
           const time = last.createdAt ? new Date(last.createdAt).toLocaleString() : ''
           return (
-            <li key={convo.otherId} className='border rounded p-3 flex justify-between items-center hover:bg-opacity-50 hover:bg-gray-700 transition'>
+            <li key={convo.otherId} className='border rounded p-3 flex justify-between items-center hover-surface transition'>
               <Link to={`/dm/${convo.otherId}`} className='flex items-center gap-3 flex-1'>
                 {convo.otherAvatar && (() => {
                   let src = convo.otherAvatar
@@ -75,7 +75,7 @@ export default function Inbox() {
                     const backend = origin
                     src = backend + src
                   }
-                  return <ResponsiveImage src={src} alt='avatar' className='w-10 h-10 rounded-full object-cover' width={40} height={40} thumbnail />
+                  return <ResponsiveImage src={src} alt='' className='w-10 h-10 rounded-full object-cover' width={40} height={40} thumbnail />
                 })()}
                 <div className='flex-1'>
                   <p className='font-semibold' style={{ color: 'var(--text)' }}>{convo.otherName}</p>
@@ -84,7 +84,7 @@ export default function Inbox() {
               </Link>
               <div className='flex items-center gap-2'>
                 {convo.unreadCount > 0 && (
-                  <span className='px-2 py-0.5 text-xs rounded-full' style={{ backgroundColor: 'red', color: '#fff' }}>
+                  <span className='px-2 py-0.5 text-xs rounded-full' style={{ backgroundColor: '#b91c1c', color: '#fff' }}>
                     {convo.unreadCount}
                   </span>
                 )}

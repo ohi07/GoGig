@@ -246,3 +246,60 @@ main picture { display: contents; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 main .flex-1 { min-width: 0; }
+
+/* Accessible theme tokens: support both link contrast and foreground on action colors. */
+:root {
+  --primary: #a33a23;
+  --primary-hover: #872e1c;
+  --on-primary: #ffffff;
+  --muted: #4b5563;
+  --danger: #a61b1b;
+  --success: #166534;
+  --warning: #854d0e;
+  --rating: #854d0e;
+  --control-border: #767676;
+}
+html.dark {
+  --primary: #f4ba61;
+  --primary-hover: #ffd28c;
+  --on-primary: #1b170f;
+  --muted: #cbd5e1;
+  --danger: #fca5a5;
+  --success: #86efac;
+  --warning: #facc80;
+  --rating: #facc80;
+  --control-border: #94a3b8;
+}
+html.night {
+  --primary: #f4ba61;
+  --primary-hover: #ffd28c;
+  --on-primary: #21170c;
+  --muted: #e4c5a1;
+  --danger: #fca5a5;
+  --success: #a7f3c0;
+  --warning: #facc80;
+  --rating: #facc80;
+  --control-border: #b69a7b;
+}
+.btn-indigo { color: var(--on-primary); }
+input, textarea, select { border-color: var(--control-border) !important; }
+input::placeholder, textarea::placeholder { opacity: 1; color: var(--muted); }
+input[type=checkbox] { accent-color: var(--primary); flex-shrink: 0; width: 1.15rem; height: 1.15rem; margin-top: .2rem; }
+.text-gray-500, .text-gray-600, .text-gray-700 { color: var(--muted); }
+html.dark .text-gray-500, html.dark .text-gray-600, html.dark .text-gray-700, html.night .text-gray-500, html.night .text-gray-600, html.night .text-gray-700 { color: var(--muted); }
+.text-red-500, .text-red-600 { color: var(--danger); }
+.text-green-600 { color: var(--success); }
+.text-yellow-500, .text-yellow-600, .text-orange-600 { color: var(--warning); }
+.text-indigo-500, .text-indigo-600 { color: var(--primary); }
+.home-chip { border-color: var(--control-border); }
+.home-search input { border-color: transparent !important; }
+.form-label { display: flex; flex-direction: column; gap: .375rem; font-weight: 500; min-width: 0; }
+.form-label input, .form-label textarea, .form-label select { font-weight: 400; }
+.skip-link { position: absolute; top: -8rem; left: 1rem; padding: .75rem 1rem; background: var(--card-bg); color: var(--text); z-index: 100; }
+.skip-link:focus { top: .75rem; outline: 3px solid var(--primary); }
+:where(a, button, input, select, textarea):focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.home-hero :focus-visible { outline-color: #facc80; }
+.hover-surface:hover { background: color-mix(in srgb, var(--text) 6%, var(--card-bg)); }
+.legal-document th, .legal-document td { padding: .6rem; border-bottom: 1px solid var(--control-border); vertical-align: top; }
+.legal-document th { font-weight: 600; }
+.legal-document p { line-height: 1.65; }

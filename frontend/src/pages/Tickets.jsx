@@ -24,7 +24,7 @@ export default function Tickets() {
   // For ticket creation
   const [query] = useSearchParams()
   const order = query.get('order')
-  const [subject, setSubject] = useState(() => order ? `Help with order #${order.slice(0, 100)}` : '')
+  const [subject, setSubject] = useState(() => order ? `Help with order #${order.slice(0, 100)}` : query.get('topic') === 'privacy' ? 'Privacy request' : '')
   const [message, setMessage] = useState('')
   // For detail view
   const [ticket, setTicket] = useState(null)
@@ -152,7 +152,7 @@ export default function Tickets() {
         {error && <p role='alert' className='text-red-600'>{error}</p>}
         <p className='text-sm text-gray-500'>Status: {ticket.status}</p>
         {canClose && (
-          <button onClick={handleCloseTicket} className='mt-1 mb-3 px-3 py-1 bg-red-500 text-white rounded'>Close Ticket</button>
+          <button onClick={handleCloseTicket} className='mt-1 mb-3 px-3 py-1 bg-red-700 text-white rounded'>Close Ticket</button>
         )}
         <div className='border rounded p-3 mb-4 max-h-96 overflow-y-auto'>
           {messages.length === 0 && <p>No messages yet. Use the reply form to start the conversation.</p>}
@@ -168,14 +168,15 @@ export default function Tickets() {
         </div>
         {ticket.status !== 'closed' && (
           <form onSubmit={handleSendMessage} className='flex items-center gap-2'>
+            <label htmlFor='ticket-reply' className='sr-only'>Ticket reply</label>
             <input
-              className='flex-1 border px-3 py-2 rounded'
-              placeholder='Write a message…' aria-label='Ticket reply' maxLength={8000} required
+              className='flex-1 min-w-0 border px-3 py-2 rounded'
+              id='ticket-reply' placeholder='Write a message…' aria-label='Ticket reply' maxLength={8000} required
               value={newMsg}
               onChange={(e) => setNewMsg(e.target.value)}
             />
-            <button type='submit' className='px-3 py-2 rounded' style={{ backgroundColor: 'var(--primary)', color: '#fff' }}>
-              Send
+            <button type='submit' className='px-3 py-2 rounded' style={{ backgroundColor: 'var(--primary)', color: 'var(--on-primary)' }}>
+              Send reply
             </button>
           </form>
         )}
@@ -189,22 +190,27 @@ export default function Tickets() {
       <h2 className='text-3xl font-bold mb-4'>Support Tickets</h2>
       <div className='card p-4 mb-6'>
         <h3 className='text-xl font-semibold mb-2'>Open a Ticket</h3>
-        {error && <p className='text-red-500'>{error}</p>}
+        {error && <p role='alert' className='text-red-500'>{error}</p>}
+        <p className='text-sm mb-3'>Tickets are visible to authorized support staff. Do not include passwords, card numbers or identity documents.</p>
         <form onSubmit={handleCreate} className='space-y-3'>
-          <input
+          <label className='form-label'>Ticket subject
+<input
             className='w-full border px-3 py-2 rounded'
-            placeholder='Subject' aria-label='Subject' maxLength={160} required
+            placeholder='Subject' maxLength={160} required
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
           />
-          <textarea
+</label>
+          <label className='form-label'>Describe your issue
+<textarea
             className='w-full border px-3 py-2 rounded'
-            placeholder='Describe your issue' aria-label='Describe your issue' maxLength={8000} required
+            placeholder='Describe your issue' maxLength={8000} required
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={3}
           ></textarea>
-          <button type='submit' className='btn-indigo'>Submit Ticket</button>
+</label>
+          <button type='submit' className='btn-indigo'>Create support ticket</button>
         </form>
       </div>
       <h3 className='text-xl font-semibold mb-2'>{user.role === 'admin' || user.moderator ? 'Ticket queue' : 'Your tickets'}</h3>
@@ -219,7 +225,7 @@ export default function Tickets() {
               <p className='text-xs text-gray-500'>Opened: {new Date(t.createdAt).toLocaleString()}</p>
             </div>
             {t.status === 'closed' && (
-              <span className='text-xs px-2 py-0.5 rounded-full' style={{ backgroundColor: 'var(--primary)', color: '#fff' }}>Closed</span>
+              <span className='text-xs px-2 py-0.5 rounded-full' style={{ backgroundColor: 'var(--primary)', color: 'var(--on-primary)' }}>Closed</span>
             )}
             </Link>
           </li>

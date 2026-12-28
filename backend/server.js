@@ -11,6 +11,7 @@ const { publicJobs } = require('./public-cache');
 const { hashPassword, verifyPassword, issueToken, tokenRecord } = require('./security');
 const live = require('./live');
 const orders = require('./orders');
+const { sitePolicy, validateAcknowledgment } = require('./legal');
 
 // Generate a semi‑unique ID using the current time and random bytes
 function generateId() {
@@ -100,8 +101,8 @@ async function saveImage(data) {
     const metadata = await input.metadata();
     // Preserve animated uploads rather than silently dropping frames.
     if (metadata.pages > 1) {
-      const filename = id + '.' + type;
-      await fs.writeFile(path.join(uploadDir, filename), bytes);
+      const filename = id + '.webp';
+      await sharp(bytes, { animated: true, limitInputPixels: 40_000_000, failOn: 'error' }).resize({ width: 1280, withoutEnlargement: true }).webp({ quality: 82 }).toFile(path.join(uploadDir, filename));
       return '/uploads/' + filename;
     }
     for (const [name, size] of variants) {
@@ -131,9 +132,9 @@ function projectProfile(target, currentUser) {
       avatar: target.avatar || null,
       // include moderator status for all viewers so they can see mod badges
       moderator: !!target.moderator,
-      // always include banned and warned flags so users can see if someone is banned or warned
-      banned: !!target.banned,
-      warned: !!target.warned,
+      // Preserve response fields, but moderation status is private to authorized viewers.
+      banned: Boolean((isSelf || isAdminViewer || isModViewer) && target.banned),
+      warned: Boolean((isSelf || isAdminViewer || isModViewer) && target.warned),
     };
     // Only include sensitive details (age, skills, education, company, about, createdAt) if
     // the user is not a private admin view.  Admins have private profiles
@@ -141,7 +142,8 @@ function projectProfile(target, currentUser) {
     // or the viewer is the same user or an admin or moderator, include the extra info.
     const canViewDetails = target.role !== 'admin' || isSelf || isAdminViewer || isModViewer;
     if (canViewDetails) {
-      profile.age = target.age || null;
+      // Exact age is private; keep existing field shape for compatible clients.
+      profile.age = isSelf || isAdminViewer ? target.age || null : null;
       profile.skills = target.skills || [];
       profile.education = target.education || null;
       profile.company = target.company || null;
@@ -164,6 +166,7 @@ async function handleRequest(req, res, pathname) {
   if (pathname.startsWith('/uploads/') && req.method === 'GET') {
     try {
       const relPath = pathname.replace(/^\/uploads\//, '');
+      if (!/^[a-zA-Z0-9._-]+\.(png|jpe?g|webp)$/i.test(relPath)) throw new Error('Invalid upload name');
       const filePath = path.join(uploadDir, relPath);
       // Prevent directory traversal
       const resolved = path.resolve(filePath);
@@ -174,7 +177,7 @@ async function handleRequest(req, res, pathname) {
       const contentType = {
         '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
       }[path.extname(resolved).toLowerCase()] || 'application/octet-stream';
-      res.writeHead(200, { 'Content-Type': contentType, ...(/^[a-z0-9]+-[a-f0-9]+-(sm|md|lg)\.webp$/.test(relPath) ? { 'Cache-Control': 'public, max-age=31536000, immutable' } : {}) });
+      res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=300, must-revalidate' });
       res.end(content);
       return;
     } catch (err) {
@@ -203,6 +206,8 @@ async function handleRequest(req, res, pathname) {
     return sendJson(res, 200, orders.analytics(await readDb()));
   }
 
+  if (pathname === '/api/site-policy' && req.method === 'GET') return sendJson(res, 200, sitePolicy());
+
   // API routes
   if (pathname === '/api/auth/register' && req.method === 'POST') {
     try {
@@ -211,7 +216,6 @@ async function handleRequest(req, res, pathname) {
         email,
         password,
         role,
-        age,
         skills,
         education,
         company,
@@ -225,6 +229,8 @@ async function handleRequest(req, res, pathname) {
       if (!['client', 'freelancer'].includes(role)) {
         return sendJson(res, 400, { error: 'Choose client or freelancer' });
       }
+      const acknowledgment = validateAcknowledgment(await getBody());
+      if (acknowledgment.error) return sendJson(res, 400, { error: acknowledgment.error });
       const normalizedEmail = email.trim().toLowerCase();
       const db = await readDb();
       if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
@@ -248,7 +254,9 @@ async function handleRequest(req, res, pathname) {
         banned: false,
         createdAt: new Date().toISOString(),
         // Optional profile fields
-        age: age ? Number(age) : null,
+        // New accounts do not need age. Do not persist new age data.
+        age: null,
+        ...(acknowledgment.value ? { policyAcknowledgment: acknowledgment.value } : {}),
         skills: normalizedSkills,
         education: education || null,
         company: company || null,
@@ -375,6 +383,7 @@ async function handleRequest(req, res, pathname) {
         currency,
         deadline,
         imageBase64,
+        imageAlt,
       } = await getBody();
       if (typeof title !== 'string' || !title.trim() || title.length > 160 ||
           typeof description !== 'string' || !description.trim() || description.length > 10000) {
@@ -406,6 +415,7 @@ async function handleRequest(req, res, pathname) {
         currency: finalCurrency,
         deadline: deadline || null,
         image: imagePath,
+        ...(imagePath && typeof imageAlt === 'string' ? { imageAlt: imageAlt.trim().slice(0, 240) } : {}),
         clientId: user.id,
         status: flagged ? 'flagged' : 'open',
         flagged,
@@ -652,7 +662,8 @@ async function handleRequest(req, res, pathname) {
       return sendJson(res, 404, { error: 'Job not found' });
     }
     // Filter reviews for this job
-    const reviews = db.reviews.filter((r) => r.jobId === jobId);
+    const viewer = await authenticate(req);
+    const reviews = db.reviews.filter(r => r.jobId === jobId && (!r.flagged || viewer?.role === 'admin' || viewer?.moderator || viewer?.id === r.reviewerId || viewer?.id === r.revieweeId));
     // Optionally sort by newest
     reviews.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     return sendJson(res, 200, reviews);
@@ -693,7 +704,7 @@ async function handleRequest(req, res, pathname) {
       }
       // Validate rating 1-5
       const numericRating = Number(rating);
-      if (!numericRating || numericRating < 1 || numericRating > 5) {
+      if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
         return sendJson(res, 400, { error: 'Rating must be between 1 and 5' });
       }
       const flagged = containsBannedWords(comment);
@@ -752,7 +763,7 @@ async function handleRequest(req, res, pathname) {
     const users = list.map((u) => ({
       id: u.id,
       name: u.name,
-      email: u.email,
+      email: user.role === 'admin' || user.id === u.id ? u.email : null,
       role: u.role,
       banned: !!u.banned,
       moderator: !!u.moderator,
@@ -1270,9 +1281,11 @@ async function handleRequest(req, res, pathname) {
     }
     // Update allowed fields
     if (body.name) target.name = body.name;
-    if (body.age !== undefined) target.age = body.age !== null ? Number(body.age) : null;
+    // Stored legacy ages may be cleared; never collect/overwrite an exact age.
+    if (body.age === null) target.age = null;
     if (body.skills !== undefined) {
-      if (Array.isArray(body.skills)) {
+      if (body.skills === null) target.skills = [];
+      else if (Array.isArray(body.skills)) {
         target.skills = body.skills;
       } else if (typeof body.skills === 'string') {
         target.skills = body.skills.split(',').map((s) => s.trim()).filter(Boolean);
@@ -1284,6 +1297,7 @@ async function handleRequest(req, res, pathname) {
 
     const avatar = await saveImage(body.avatarBase64);
     if (body.avatarBase64 && !avatar) return sendJson(res, 400, { error: 'Choose a PNG, JPEG or WebP image up to 5 MB' });
+    if (body.removeAvatar === true) target.avatar = null;
     if (avatar) target.avatar = avatar;
     await writeDb(db);
     // Return updated safe profile
@@ -1489,7 +1503,7 @@ async function handleRequest(req, res, pathname) {
       return sendJson(res, 401, { error: 'Unauthorised' });
     }
     try {
-      const { content, imageBase64 } = await getBody();
+      const { content, imageBase64, imageAlt } = await getBody();
       if (!content || typeof content !== 'string' || !content.trim()) {
         return sendJson(res, 400, { error: 'Content is required' });
       }
@@ -1502,6 +1516,7 @@ async function handleRequest(req, res, pathname) {
         userId: currentUser.id,
         content: content.trim(),
         image: imagePath,
+        ...(imagePath && typeof imageAlt === 'string' ? { imageAlt: imageAlt.trim().slice(0, 240) } : {}),
         flagged,
         createdAt: new Date().toISOString(),
         // track hearts on posts
@@ -2355,6 +2370,11 @@ async function handleRequest(req, res, pathname) {
 let pending = Promise.resolve();
 const server = http.createServer({ requestTimeout: 30000 }, async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+
   try {
     const pathname = new URL(req.url, 'http://localhost').pathname;
     if (pathname === '/api/events' && req.method === 'GET') {

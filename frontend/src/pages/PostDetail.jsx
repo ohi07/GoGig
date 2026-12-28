@@ -162,7 +162,7 @@ export default function PostDetail() {
     return <Skeleton label='Loading postdetail' />
   }
   if (!post) {
-    return <p className='text-red-500'>{message || 'Post not available'}</p>
+    return <p role='alert' className='text-red-500'>{message || 'Post not available'}</p>
   }
   // Determine image path
   let imageSrc = null
@@ -196,7 +196,7 @@ export default function PostDetail() {
             return (
               <ResponsiveImage
                 src={src}
-                alt='avatar'
+                alt=''
                 className='w-8 h-8 rounded-full object-cover' width={32} height={32} thumbnail
               />
             )
@@ -222,7 +222,7 @@ export default function PostDetail() {
         {imageSrc && (
           <ResponsiveImage
             src={imageSrc}
-            alt='post visual'
+            alt={post.imageAlt || 'Image shared with this post'}
             className='mt-2 w-full h-96 object-cover rounded' width={640} height={384}
           />
         )}
@@ -233,7 +233,7 @@ export default function PostDetail() {
               type='button'
               onClick={() => togglePostReaction(post.id)} disabled={pending['post:' + post.id]} aria-pressed={Boolean(post.reactions?.[user.id])} aria-label='Toggle heart reaction'
               className='flex items-center gap-1'
-              style={{ color: post.reactions && post.reactions[user?.id] ? 'red' : 'var(--primary)' }}
+              style={{ color: post.reactions && post.reactions[user?.id] ? 'var(--danger)' : 'var(--primary)' }}
             >
               ❤️
               {post.reactions && Object.keys(post.reactions).length > 0 && (
@@ -303,7 +303,7 @@ export default function PostDetail() {
                     type='button'
                     onClick={() => toggleCommentReaction(c.id)} disabled={pending['comment:' + c.id]} aria-pressed={Boolean(reacted)} aria-label='Toggle comment reaction'
                     className='mt-1 text-xs flex items-center gap-1'
-                    style={{ color: reacted ? 'red' : 'var(--primary)' }}
+                    style={{ color: reacted ? 'var(--danger)' : 'var(--primary)' }}
                   >
                     ❤️ {reactionCount > 0 && <span>{reactionCount}</span>}
                   </button>
@@ -314,14 +314,16 @@ export default function PostDetail() {
         </ul>
         {user && (
           <form onSubmit={handleSubmit} className='space-y-3'>
-            {message && <p className='text-red-500'>{message}</p>}
-            <textarea
+            {message && <p role='alert' className='text-red-500'>{message}</p>}
+            <label className='form-label'>Comment
+<textarea
               className='w-full border px-3 py-2 rounded'
               placeholder='Add a comment'
               value={content}
               onChange={(e) => setContent(e.target.value)}
               rows={3}
             ></textarea>
+</label>
             <button type='submit' className='btn-indigo'>Comment</button>
           </form>
         )}

@@ -228,12 +228,12 @@ export default function GigDetail() {
       <div className='card'>
         <h2 className='text-2xl font-semibold mb-2'>{job.title}</h2>
         {job.image && (
-          <ResponsiveImage src={job.image} alt='Job visual' className='w-full h-64 object-cover rounded mb-3' />
+          <ResponsiveImage src={job.image} alt={job.imageAlt || 'Image supplied for ' + job.title} className='w-full h-64 object-cover rounded mb-3' />
         )}
         <p className='text-gray-700 mb-2'>{job.description}</p>
         {/* Display client name */}
         {userMap[job.clientId] && (
-          <p className='text-sm text-gray-500'>Posted by: <Link to={`/profile/${job.clientId}`} className='text-indigo-600 hover:underline'>{userMap[job.clientId].name}</Link></p>
+          <p className='text-sm text-gray-500'>Posted by: <Link to={`/profile/${job.clientId}`} className='text-indigo-600 underline'>{userMap[job.clientId].name}</Link></p>
         )}
         {/* Budget display handling currency and upon discussion */}
         <p className='font-semibold mb-1'>
@@ -246,7 +246,7 @@ export default function GigDetail() {
           <p className='text-sm text-gray-500'>
             Assigned to:{' '}
             {userMap[job.assignedFreelancerId] ? (
-              <Link to={`/profile/${job.assignedFreelancerId}`} className='text-indigo-600 hover:underline'>
+              <Link to={`/profile/${job.assignedFreelancerId}`} className='text-indigo-600 underline'>
                 {userMap[job.assignedFreelancerId].name}
               </Link>
             ) : (
@@ -271,7 +271,8 @@ export default function GigDetail() {
         <div className='card mt-6'>
           <h3 className='text-lg font-semibold mb-2'>Submit a Proposal</h3>
           <form onSubmit={submitProposal} className='space-y-3'>
-            <textarea
+            <label className='form-label'>Cover letter
+<textarea
               className='w-full border px-3 py-2 rounded'
               placeholder='Cover letter'
               value={coverLetter}
@@ -279,8 +280,10 @@ export default function GigDetail() {
               rows={4}
               required
             ></textarea>
+</label>
             <div className='flex flex-col sm:flex-row gap-2'>
-              <select
+              <label className='form-label'>Bid currency
+<select
                 value={bidCurrency}
                 onChange={(e) => setBidCurrency(e.target.value)}
                 className='border px-3 py-2 rounded'
@@ -291,14 +294,17 @@ export default function GigDetail() {
                 <option value='€'>€ (EUR)</option>
                 <option value='Discuss'>Upon discussion</option>
               </select>
-              <input
-                className='flex-1 min-w-0 border px-3 py-2 rounded'
+</label>
+              <label className='form-label flex-1 min-w-0'>Bid amount
+<input
+                className='w-full min-w-0 border px-3 py-2 rounded'
                 placeholder={bidCurrency === 'Discuss' ? 'Discuss' : 'Bid amount'}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 disabled={bidCurrency === 'Discuss'}
                 required={bidCurrency !== 'Discuss'}
               />
+</label>
             </div>
             <button type='submit' className='btn-indigo'>Submit Proposal</button>
           </form>
@@ -319,7 +325,7 @@ export default function GigDetail() {
                 <p className='font-semibold'>
                   Freelancer:{' '}
                   {userMap[p.freelancerId] ? (
-                    <Link to={`/profile/${p.freelancerId}`} className='text-indigo-600 hover:underline'>
+                    <Link to={`/profile/${p.freelancerId}`} className='text-indigo-600 underline'>
                       {userMap[p.freelancerId].name}
                     </Link>
                   ) : (
@@ -339,7 +345,7 @@ export default function GigDetail() {
                 {job.status === 'open' && p.status === 'pending' && isClientOwner && (
                   <button
                     onClick={() => acceptProposal(p.id)}
-                    className='mt-2 px-3 py-1 bg-green-500 text-white rounded'
+                    className='mt-2 px-3 py-1 bg-green-700 text-white rounded'
                   >
                     Accept Proposal
                   </button>
@@ -362,14 +368,14 @@ export default function GigDetail() {
                   {userMap[r.reviewerId] ? userMap[r.reviewerId].name : r.reviewerId} →{' '}
                   {userMap[r.revieweeId] ? userMap[r.revieweeId].name : r.revieweeId}
                 </p>
-                <p className='text-yellow-500'>
+                <p><span className='sr-only'>Rating: {r.rating} out of 5. </span><span aria-hidden='true' className='text-yellow-500'>
                   {Array.from({ length: r.rating }, (_, i) => (
                     <span key={i}>★</span>
                   ))}
                   {Array.from({ length: 5 - r.rating }, (_, i) => (
                     <span key={i}>☆</span>
                   ))}
-                </p>
+                </span><span className='ml-2 text-sm'>{r.rating}/5</span></p>
                 {r.comment && <p className='text-sm mt-1' style={{ color: 'var(--text)' }}>{r.comment}</p>}
               </li>
             ))}
@@ -380,8 +386,8 @@ export default function GigDetail() {
               <h4 className='font-semibold mb-2'>Leave a Review</h4>
               <form onSubmit={handleReview} className='space-y-2'>
                 <div className='flex items-center gap-2'>
-                  <label className='text-sm'>Rating:</label>
-                  <select
+                  <label htmlFor='review-rating' className='text-sm'>Rating:</label>
+                  <select id='review-rating'
                     value={rating}
                     onChange={(e) => setRating(Number(e.target.value))}
                     className='border px-2 py-1 rounded'
@@ -391,20 +397,22 @@ export default function GigDetail() {
                     ))}
                   </select>
                 </div>
-                <textarea
+                <label className='form-label'>Review comment (optional)
+<textarea
                   value={reviewComment}
                   onChange={(e) => setReviewComment(e.target.value)}
                   placeholder='Comment (optional)'
                   rows={3}
                   className='w-full border px-3 py-2 rounded'
                 ></textarea>
+</label>
                 <button type='submit' className='btn-indigo'>Submit Review</button>
               </form>
             </div>
           )}
         </div>
       )}
-      {message && <p className='mt-4 text-red-500'>{message}</p>}
+      {message && <p role='alert' className='mt-4 text-red-500'>{message}</p>}
     </div>
   )
 }

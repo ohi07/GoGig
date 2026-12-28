@@ -20,13 +20,14 @@ export default function Profile() {
   const [isEditing, setIsEditing] = useState(false)
   // Form state for edits
   const [name, setName] = useState('')
-  const [age, setAge] = useState('')
+  const [clearAge, setClearAge] = useState(false)
   const [skills, setSkills] = useState('')
   const [education, setEducation] = useState('')
   const [company, setCompany] = useState('')
   const [about, setAbout] = useState('')
   const [avatarPreview, setAvatarPreview] = useState(null)
   const [avatarBase64, setAvatarBase64] = useState(null)
+  const [removeAvatar, setRemoveAvatar] = useState(false)
   // Reviews state
   const [reviews, setReviews] = useState([])
   const [avgRating, setAvgRating] = useState(null)
@@ -54,7 +55,7 @@ export default function Profile() {
           // Prepopulate form for editing if viewing self
           if (currentUser && data.id === currentUser.id) {
             setName(data.name || '')
-            setAge(data.age || '')
+            setClearAge(false)
             setSkills((data.skills || []).join(', '))
             setEducation(data.education || '')
             setCompany(data.company || '')
@@ -112,12 +113,13 @@ export default function Profile() {
     // Send updated values
     const updates = {
       name,
-      age: age || null,
+      ...(clearAge ? { age: null } : {}),
       skills: skills || null,
       education: education || null,
       company: company || null,
       about: about || null,
     }
+    if (removeAvatar) updates.removeAvatar = true
     if (avatarBase64) {
       updates.avatarBase64 = avatarBase64
     }
@@ -128,8 +130,9 @@ export default function Profile() {
       setError('')
       setIsEditing(false)
       // Refresh profile data
-      setProfile((prev) => (prev ? { ...prev, name, age: age ? Number(age) : null, skills: skills ? skills.split(',').map((s) => s.trim()).filter(Boolean) : [], education, company, about } : prev))
-      if (avatarPreview) {
+      setProfile((prev) => (prev ? { ...prev, name, ...(clearAge ? { age: null } : {}), skills: skills ? skills.split(',').map((s) => s.trim()).filter(Boolean) : [], education, company, about } : prev))
+      if (removeAvatar) setProfile(prev => prev ? { ...prev, avatar: null } : prev)
+      else if (avatarPreview) {
         setProfile((prev) => (prev ? { ...prev, avatar: avatarPreview } : prev))
       }
     }
@@ -138,8 +141,8 @@ export default function Profile() {
   if (loading) {
     return <Skeleton label='Loading profile' />
   }
-  if (error) {
-    return <p className='text-red-500'>{error}</p>
+  if (error && !profile) {
+    return <p role='alert' className='text-red-500'>{error}</p>
   }
   if (!profile) {
     return <p>Profile not found</p>
@@ -147,7 +150,7 @@ export default function Profile() {
 
   return (
     <div className='max-w-2xl mx-auto space-y-6'>
-      <h2 className='text-3xl font-bold mb-4'>Profile</h2>
+      <h1 className='text-3xl font-bold mb-4'>Profile</h1>
       {!isEditing && (
         <>
           <div className='card space-y-2'>
@@ -184,7 +187,7 @@ export default function Profile() {
               {profile.moderator && (
                 <span
                   className='inline-block px-2 py-0.5 text-xs rounded font-bold'
-                  style={{ backgroundColor: 'var(--primary)', color: '#fff' }}
+                  style={{ backgroundColor: 'var(--primary)', color: 'var(--on-primary)' }}
                 >
                   MOD
                 </span>
@@ -192,7 +195,7 @@ export default function Profile() {
               {profile.warned && (
                 <span
                   className='inline-block px-2 py-0.5 text-xs rounded font-bold'
-                  style={{ backgroundColor: '#f97316', color: '#fff' }}
+                  style={{ backgroundColor: '#9a3412', color: '#fff' }}
                 >
                   WARNED
                 </span>
@@ -208,7 +211,7 @@ export default function Profile() {
             </p>
             {profile.role === 'freelancer' && (
               <>
-                {profile.age && (
+                {canEdit && profile.age && (
                   <p style={{ color: 'var(--text)' }}>Age: {profile.age}</p>
                 )}
                 {profile.education && (
@@ -259,11 +262,11 @@ export default function Profile() {
                   <li key={rev.id} className='border-b pb-2'>
                     <p className='flex items-center gap-2'>
                       <span className='font-semibold'>{rev.reviewerName || 'Anonymous'}</span>
-                      <span className='text-sm'>
+                      <span className='text-sm'><span className='sr-only'>Rating {rev.rating} out of 5. </span><span aria-hidden='true'>
                         {Array.from({ length: 5 }, (_, i) => (
-                          <span key={i} style={{ color: i < rev.rating ? 'gold' : '#ccc' }}>★</span>
+                          <span key={i} style={{ color: i < rev.rating ? 'var(--rating)' : 'var(--muted)' }}>★</span>
                         ))}
-                      </span>
+                      </span> {rev.rating}/5</span>
                     </p>
                     {rev.comment && (
                       <p className='text-sm' style={{ color: 'var(--text)' }}>{rev.comment}</p>
@@ -281,23 +284,26 @@ export default function Profile() {
       {isEditing && canEdit && (
         <div className='card'>
           <h3 className='text-xl font-semibold mb-3'>Edit Your Profile</h3>
-          {error && <p className='text-red-600 mb-2'>{error}</p>}
+          <p className='mb-3 text-sm'>Name, profile image, skills, education, company and about text may be visible publicly. Optional information can be left blank or cleared.</p>
+          {error && <p role='alert' className='text-red-600 mb-2'>{error}</p>}
           <form onSubmit={handleUpdate} className='space-y-3'>
-            <input
+            <label className='form-label'>Display name
+<input
               className='w-full border px-3 py-2 rounded'
               placeholder='Name'
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
+</label>
             {/* Avatar upload */}
             <div>
-              <label className='block mb-1 text-sm font-medium'>Profile Picture</label>
-              <input
-                type='file'
+              <label htmlFor='profile-image' className='block mb-1 text-sm font-medium'>Profile Picture</label>
+              <input id='profile-image' type='file'
                 accept='image/png,image/jpeg,image/webp'
                 onChange={(e) => {
                   const file = e.target.files[0]
                   if (file) {
+                    setRemoveAvatar(false)
                     const reader = new FileReader()
                     reader.onloadend = () => {
                       setAvatarBase64(reader.result)
@@ -307,6 +313,7 @@ export default function Profile() {
                   }
                 }}
               />
+              {avatarPreview && <button type='button' className='block underline mt-2' onClick={() => { setRemoveAvatar(true); setAvatarBase64(null); setAvatarPreview(null) }}>Remove profile picture</button>}
               {avatarPreview && (
                 <ResponsiveImage
                   src={avatarPreview}
@@ -319,44 +326,46 @@ export default function Profile() {
             {/* Age input for freelancers */}
             {profile.role === 'freelancer' && (
               <>
-                <input
-                  type='number'
-                  className='w-full border px-3 py-2 rounded'
-                  placeholder='Age'
-                  value={age}
-                  onChange={(e) => setAge(e.target.value)}
-                />
-                <input
+                {profile.age != null && <label className='flex gap-2 items-center'><input type='checkbox' checked={clearAge} onChange={e=>setClearAge(e.target.checked)} /> Remove previously saved age</label>}
+                <label className='form-label'>Skills (comma separated)
+<input
                   className='w-full border px-3 py-2 rounded'
                   placeholder='Skills (comma separated)'
                   value={skills}
                   onChange={(e) => setSkills(e.target.value)}
                 />
-                <input
+</label>
+                <label className='form-label'>Education (optional)
+<input
                   className='w-full border px-3 py-2 rounded'
                   placeholder='Education'
                   value={education}
                   onChange={(e) => setEducation(e.target.value)}
                 />
+</label>
               </>
             )}
             {/* Company input for clients */}
             {profile.role === 'client' && (
-              <input
+              <label className='form-label'>Company (optional)
+<input
                 className='w-full border px-3 py-2 rounded'
                 placeholder='Company / Organization'
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
               />
+</label>
             )}
             {/* About section */}
-            <textarea
+            <label className='form-label'>About you (optional)
+<textarea
               className='w-full border px-3 py-2 rounded'
               placeholder='About you'
               value={about}
               onChange={(e) => setAbout(e.target.value)}
               rows={3}
             ></textarea>
+</label>
             <div className='flex gap-3'>
               <button type='submit' className='btn-indigo'>Save</button>
               <button type='button' onClick={() => setIsEditing(false)} className='px-3 py-1 rounded bg-gray-200 text-gray-700 hover:bg-gray-300'>Cancel</button>

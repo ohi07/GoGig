@@ -16,6 +16,7 @@ export default function CreateGig() {
   const [currency, setCurrency] = useState('৳')
   const [deadline, setDeadline] = useState('')
   const [imageBase64, setImageBase64] = useState(null)
+  const [imageAlt, setImageAlt] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -71,6 +72,7 @@ export default function CreateGig() {
           currency,
           deadline: deadline || null,
           imageBase64,
+          imageAlt,
         })
       })
       const data = await res.json()
@@ -89,17 +91,20 @@ export default function CreateGig() {
   return (
     <div className='max-w-3xl mx-auto card'>
       <h2 className='text-xl font-semibold mb-4'>Post a New Job</h2>
-      {error && <p className='text-red-600 mb-2'>{error}</p>}
+      {error && <p role='alert' className='text-red-600 mb-2'>{error}</p>}
       {success && <p className='text-green-600 mb-2'>{success}</p>}
       <form onSubmit={handleSubmit} className='space-y-4'>
-        <input
+        <label className='form-label'>Job title
+<input
           className='w-full border px-3 py-2 rounded'
           placeholder='Title'
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           required
         />
-        <textarea
+</label>
+        <label className='form-label'>Job description
+<textarea
           className='w-full border px-3 py-2 rounded'
           placeholder='Description'
           value={description}
@@ -107,8 +112,10 @@ export default function CreateGig() {
           rows={4}
           required
         ></textarea>
+</label>
         <div className='flex flex-col sm:flex-row gap-2'>
-          <select
+          <label className='form-label'>Currency
+<select
             value={currency}
             onChange={(e) => {
               setCurrency(e.target.value)
@@ -122,29 +129,36 @@ export default function CreateGig() {
             <option value='€'>€ (EUR)</option>
             <option value='Discuss'>Upon discussion</option>
           </select>
-          <input
-            className='flex-1 min-w-0 border px-3 py-2 rounded'
+</label>
+          <label className='form-label flex-1 min-w-0'>Budget amount
+<input
+            className='w-full min-w-0 border px-3 py-2 rounded'
             placeholder={currency === 'Discuss' ? 'Discuss' : 'Budget amount'}
             value={budget}
             onChange={(e) => setBudget(e.target.value)}
             disabled={currency === 'Discuss'}
             required={currency !== 'Discuss'}
           />
+</label>
         </div>
-        <input
+        <label className='form-label'>Deadline (optional)
+<input
           className='w-full border px-3 py-2 rounded'
           placeholder='Deadline (optional)'
           type='date'
           value={deadline}
           onChange={(e) => setDeadline(e.target.value)}
         />
+</label>
         <div>
-          <label className='block mb-1 text-sm font-medium'>Image (optional)</label>
-          <input type='file' accept='image/png,image/jpeg,image/webp' onChange={handleImageChange} />
+          <label htmlFor='gig-image' className='block mb-1 text-sm font-medium'>Image (optional)</label>
+          <input id='gig-image' type='file' accept='image/png,image/jpeg,image/webp' onChange={handleImageChange} />
           {imageBase64 && (
             <img src={imageBase64} alt='Preview' className='mt-2 w-24 h-24 object-cover rounded' />
           )}
         </div>
+        {imageBase64 && <label className='form-label'>Image description (optional, for screen readers)<input className='w-full' maxLength={240} value={imageAlt} onChange={e=>setImageAlt(e.target.value)} /></label>}
+        <p className='text-sm'>Listings and uploaded images may be public. Upload only content you have permission to share; no confidential personal information.</p>
         <button type='submit' className='btn-indigo'>Create Job</button>
       </form>
     </div>

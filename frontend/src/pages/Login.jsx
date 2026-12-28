@@ -37,24 +37,28 @@ export default function Login() {
       <h2 className='text-xl font-semibold mb-4' style={{ color: 'var(--text)' }}>
         Log in to GoGig
       </h2>
-      {error && <p className='text-red-600 mb-2'>{error}</p>}
+      {error && <p role='alert' className='text-red-600 mb-2'>{error}</p>}
       <form onSubmit={handleSubmit} className='space-y-4'>
-        <input
+        <label className='form-label'>Email address
+<input
           className='w-full border px-3 py-2 rounded'
           placeholder='Email'
-          type='email'
+          type='email' autoComplete='email'
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
         />
-        <input
-          type='password'
+</label>
+        <label className='form-label'>Password
+<input
+          type='password' autoComplete='current-password'
           className='w-full border px-3 py-2 rounded'
           placeholder='Password'
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
         />
+</label>
         <button type='submit' className='w-full btn-indigo'>Log in</button>
       </form>
     </div>

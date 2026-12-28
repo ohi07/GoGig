@@ -160,15 +160,15 @@ export default function Chat() {
                   backgroundColor: isSender
                     ? 'var(--primary)'
                     : 'var(--card-bg)',
-                  color: isSender ? '#ffffff' : 'var(--text)',
+                  color: isSender ? 'var(--on-primary)' : 'var(--text)',
                 }}
               >
                 <div className='whitespace-pre-line'>{m.text}</div>
                 <button
                   type='button'
-                  onClick={() => handleReact(m.id)}
+                  onClick={() => handleReact(m.id)} aria-label='Toggle heart reaction' aria-pressed={Boolean(reacted)}
                   className='mt-1 text-xs flex items-center gap-1'
-                  style={{ color: reacted ? 'red' : isSender ? '#ffffff' : 'var(--text)' }}
+                  style={{ color: reacted ? (isSender ? 'var(--on-primary)' : 'var(--danger)') : isSender ? 'var(--on-primary)' : 'var(--text)' }}
                 >
                   ❤️{' '}
                   {reactionCount > 0 && <span>{reactionCount}</span>}
@@ -179,7 +179,7 @@ export default function Chat() {
         })}
       </div>
       <form onSubmit={handleSend} className='mt-4 flex gap-2'>
-        <input
+        <label className='sr-only' htmlFor='message-text'>Write a message</label><input id='message-text'
           value={text}
           onChange={(e) => setText(e.target.value)}
           className='flex-1 min-w-0 border px-3 py-2 rounded'
@@ -190,7 +190,7 @@ export default function Chat() {
             caretColor: 'var(--primary)',
           }}
         />
-        <button type='submit' className='btn-indigo'>Send</button>
+        <button type='submit' className='btn-indigo'>Send message</button>
       </form>
     </div>
   )

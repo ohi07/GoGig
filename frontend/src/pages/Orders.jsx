@@ -135,6 +135,7 @@ export default function Orders() {
             <button type='submit' disabled={busy} className='btn-indigo'>Save agreed price</button>
           </form>
         )}
+        <div className='card space-y-2'><p className='font-semibold'>Test payments only</p><p>No real-money settlement or automatic refund is supported. <Link to='/refund-policy' className='underline'>Read the draft refund and cancellation policy</Link> before recording a payment.</p></div>
         <div className='flex flex-wrap items-center gap-4'>
           {order.canPay && <button className='btn-indigo' disabled={busy} onClick={() => submit('checkout')}>{order.paymentMode === 'demo' ? 'Record demo payment' : 'Open Stripe test checkout'}</button>}
           {isClient && !order.canPay && order.paymentStatus === 'unpaid' && <p>Stripe test checkout is available for USD and EUR orders.</p>}

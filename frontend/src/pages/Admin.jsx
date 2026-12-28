@@ -266,8 +266,8 @@ export default function Admin() {
                     })()}
                   </p>
                   <div className='mt-2 space-x-2'>
-                    <button onClick={() => unflagJob(job.id)} className='px-3 py-1 bg-green-500 text-white rounded'>Unflag</button>
-                    <button onClick={() => deleteJob(job.id)} className='px-3 py-1 bg-red-500 text-white rounded'>Delete</button>
+                    <button onClick={() => unflagJob(job.id)} className='px-3 py-1 bg-green-700 text-white rounded'>Unflag</button>
+                    <button onClick={() => deleteJob(job.id)} className='px-3 py-1 bg-red-700 text-white rounded'>Delete</button>
                   </div>
                 </li>
               ))}
@@ -284,8 +284,8 @@ export default function Admin() {
                   <p className='font-semibold'>Job ID: {p.jobId}</p>
                   <p className='text-gray-700 text-sm'>"{p.coverLetter.substring(0, 80)}{p.coverLetter.length > 80 ? '...' : ''}"</p>
                   <div className='mt-2 space-x-2'>
-                    <button onClick={() => unflagProposal(p.id)} className='px-3 py-1 bg-green-500 text-white rounded'>Unflag</button>
-                    <button onClick={() => deleteProposal(p.id)} className='px-3 py-1 bg-red-500 text-white rounded'>Delete</button>
+                    <button onClick={() => unflagProposal(p.id)} className='px-3 py-1 bg-green-700 text-white rounded'>Unflag</button>
+                    <button onClick={() => deleteProposal(p.id)} className='px-3 py-1 bg-red-700 text-white rounded'>Delete</button>
                   </div>
                 </li>
               ))}
@@ -424,25 +424,31 @@ export default function Admin() {
                   <li key={job.id} className='p-4 border rounded-lg'>
                     {editingJobId === job.id ? (
                       <div className='space-y-2'>
-                        <input
+                        <label className='form-label'>Job title
+<input
                           className='w-full border px-2 py-1 rounded'
                           value={editTitle}
                           onChange={(e) => setEditTitle(e.target.value)}
                           placeholder='Title'
                         />
-                        <textarea
+</label>
+                        <label className='form-label'>Job description
+<textarea
                           className='w-full border px-2 py-1 rounded'
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
                           placeholder='Description'
                           rows={2}
                         ></textarea>
-                        <input
+</label>
+                        <label className='form-label'>Job budget
+<input
                           className='w-full border px-2 py-1 rounded'
                           value={editBudget}
                           onChange={(e) => setEditBudget(e.target.value)}
                           placeholder='Budget'
                         />
+</label>
                         <div className='flex items-center gap-3'>
                           <label className='flex items-center gap-1'>
                             <input
@@ -452,7 +458,8 @@ export default function Admin() {
                             />
                             <span>Flagged</span>
                           </label>
-                          <select
+                          <label className='form-label'>Job status
+<select
                             value={editStatus}
                             onChange={(e) => setEditStatus(e.target.value)}
                             className='border px-2 py-1 rounded'
@@ -462,9 +469,10 @@ export default function Admin() {
                             <option value='completed'>completed</option>
                             <option value='flagged'>flagged</option>
                           </select>
+</label>
                         </div>
                         <div className='space-x-2 mt-2'>
-                          <button onClick={() => saveEdit(job.id)} className='px-3 py-1 bg-green-500 text-white rounded'>Save</button>
+                          <button onClick={() => saveEdit(job.id)} className='px-3 py-1 bg-green-700 text-white rounded'>Save</button>
                           <button onClick={cancelEdit} className='px-3 py-1 bg-gray-300 rounded'>Cancel</button>
                         </div>
                       </div>
@@ -483,8 +491,8 @@ export default function Admin() {
                         <p className='text-sm'>Status: {job.status}</p>
                         {job.flagged && <p className='text-xs text-red-500'>Flagged</p>}
                         <div className='mt-2 space-x-2'>
-                          <button onClick={() => startEdit(job)} className='px-3 py-1 bg-blue-500 text-white rounded'>Edit</button>
-                          <button onClick={() => deleteJob(job.id)} className='px-3 py-1 bg-red-500 text-white rounded'>Delete</button>
+                          <button onClick={() => startEdit(job)} className='px-3 py-1 bg-blue-700 text-white rounded'>Edit</button>
+                          <button onClick={() => deleteJob(job.id)} className='px-3 py-1 bg-red-700 text-white rounded'>Delete</button>
                         </div>
                       </div>
                     )}

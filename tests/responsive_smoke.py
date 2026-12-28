@@ -48,25 +48,36 @@ with tempfile.TemporaryDirectory(prefix="gogig-ui-") as temp:
             (f"/profile/{buyer['user']['id']}",buyer),(f"/posts/{post['id']}",buyer),("/admin",admin),
             ("/inbox",buyer),("/notifications",seller),("/orders",buyer),(f"/orders/{job['id']}",buyer),
             ("/tickets",buyer),(f"/tickets/{ticket['id']}",buyer)]
+        paths.extend((route,None) for route in ["/privacy-policy","/terms-and-conditions","/cookie-policy","/refund-policy","/contact"])
         results=[]
+        axe_path=os.getenv("AXE_JS")
+        violations=[]
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM","/usr/bin/chromium"),args=["--no-sandbox"])
             for route, user in paths:
                 label = route.replace(job['id'],'JOB').replace(open_job['id'],'OPEN_JOB').replace(post['id'],'POST').replace(ticket['id'],'TICKET').replace(buyer['user']['id'],'CLIENT').replace(seller['user']['id'],'FREELANCER')
-                for width in [320, 375, 768, 1024, 1440]:
-                    context=browser.new_context(viewport={"width":width,"height":850},reduced_motion="reduce")
+                for width in ([1024] if axe_path else [320, 375, 768, 1024, 1440]):
+                    context=browser.new_context(viewport={"width":width,"height":850},reduced_motion="reduce",bypass_csp=bool(axe_path))
                     if user: context.add_init_script("localStorage.setItem('token', "+json.dumps(user["token"])+")")
                     page=context.new_page()
                     errors=[]
                     page.on("pageerror",lambda e: errors.append(str(e)))
                     page.goto(origin+route,wait_until="domcontentloaded")
-                    page.wait_for_timeout(450)
+                    page.wait_for_timeout(350)
+                    page.locator(".skeleton-card").first.wait_for(state="hidden",timeout=10000)
+                    page.wait_for_timeout(150)
                     # all real pages should render a non-empty main region
                     metrics=page.evaluate("""() => ({width:document.documentElement.scrollWidth, viewport:innerWidth, text:document.querySelector('main')?.innerText||'', loading:!!document.querySelector('.skeleton-card')})""")
                     overflow=metrics["width"]-width
                     results.append((label,user["user"]["role"] if user else "guest",width,overflow,errors,metrics["loading"]))
                     if overflow>1 or errors or not metrics["text"] or metrics["loading"]:
                         print("ISSUE", label,width,overflow,errors,metrics["text"][:100],flush=True)
+                    if axe_path:
+                        page.add_script_tag(path=axe_path)
+                        scan=page.evaluate("""async () => (await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))""")
+                        if scan:
+                            violations.append((label,scan))
+                            print("AXE",label,json.dumps(scan),flush=True)
                     context.close()
             # Explicit interaction checks for debouncing and rollback.
             context=browser.new_context(viewport={"width":375,"height":900})
@@ -75,14 +86,14 @@ with tempfile.TemporaryDirectory(prefix="gogig-ui-") as temp:
             page.goto(origin+"/explore")
             page.get_by_role("button",name="Load more jobs").wait_for()
             page.get_by_role("button",name="Load more jobs").click()
-            page.get_by_text("Sample project 25",exact=True).wait_for()
+            page.get_by_role("heading",name="Sample project 25",exact=True).wait_for()
             seen=[]
             page.on("request",lambda req: seen.append(req.url) if "/api/jobs?q=" in req.url else None)
             search=page.get_by_role("searchbox",name="Search jobs")
             search.press_sequentially("dashboard",delay=30)
             page.wait_for_timeout(700)
             assert len(seen)==1,seen
-            page.get_by_text("Design a new dashboard",exact=True).wait_for()
+            page.get_by_role("heading",name="Design a new dashboard",exact=True).wait_for()
             button=page.get_by_role("button",name="Toggle heart reaction").first
             page.route("**/api/posts/*/react",lambda route: route.fulfill(status=500,content_type="application/json",body='{"error":"QA simulated failure"}'))
             button.click()
@@ -92,6 +103,8 @@ with tempfile.TemporaryDirectory(prefix="gogig-ui-") as temp:
         bad=[row for row in results if row[3]>1 or row[4] or row[5]]
         print(f"Responsive checks: {len(results)}; problematic: {len(bad)}; interaction tests: load more, debounce, reaction rollback passed")
         for row in bad: print(row)
+        print(f"Accessibility: {len(violations)} routes with axe violations" if axe_path else "")
         assert not bad
+        assert not violations
     finally:
         server.terminate(); server.wait(timeout=10)

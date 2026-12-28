@@ -1,139 +1,53 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useSite } from '../config/site'
 
-/**
- * Registration page.  Allows new users to create an account as a client
- * or freelancer. On success the user is redirected to the dashboard.
- */
 export default function Signup() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [role, setRole] = useState('client')
-  // Additional profile fields
-  const [age, setAge] = useState('')
-  const [skills, setSkills] = useState('')
-  const [education, setEducation] = useState('')
-  const [company, setCompany] = useState('')
-  const [about, setAbout] = useState('')
+  const [terms, setTerms] = useState(false)
+  const [privacyNotice, setPrivacyNotice] = useState(false)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const { register } = useAuth()
+  const site = useSite()
   const navigate = useNavigate()
 
   async function handleSubmit(e) {
     e.preventDefault()
-    // Normalize skills string into array (handled on backend but pass as string)
-    const err = await register({
-      name,
-      email,
-      password,
-      role,
-      age: age || null,
-      skills: skills || null,
-      education: education || null,
-      company: company || null,
-      about: about || null
-    })
-    if (err) {
-      setError(err)
-    } else {
-      setError('')
-      navigate('/dashboard')
-    }
+    if (busy) return
+    if (!terms || !privacyNotice) { setError('Please review and acknowledge both documents.'); return }
+    setBusy(true)
+    setError('')
+    try {
+      const err = await register({ name, email, password, role, policyAcknowledgment: {
+        version: site.version, terms, privacyNotice
+      } })
+      if (err) setError(err)
+      else navigate('/dashboard')
+    } finally { setBusy(false) }
   }
-
-  return (
-    <div className='max-w-md mx-auto card'>
-      <h2 className='text-xl font-semibold mb-4' style={{ color: 'var(--text)' }}>
-        Join GoGig
-      </h2>
-      {error && <p className='text-red-600 mb-2'>{error}</p>}
-      <form onSubmit={handleSubmit} className='space-y-4'>
-        <input
-          className='w-full border px-3 py-2 rounded'
-          placeholder='Name'
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
-        <input
-          className='w-full border px-3 py-2 rounded'
-          placeholder='Email'
-          type='email'
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <input
-          type='password'
-          className='w-full border px-3 py-2 rounded'
-          placeholder='Password (10 or more characters)'
-          minLength={10}
-          maxLength={128}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-        <select
-          className='w-full border px-3 py-2 rounded'
-          value={role}
-          onChange={(e) => setRole(e.target.value)}
-        >
-          <option value='client'>Client</option>
-          <option value='freelancer'>Freelancer</option>
-        </select>
-
-        {/* Conditional fields based on role */}
-        {role === 'freelancer' && (
-          <>
-            <input
-              type='number'
-              className='w-full border px-3 py-2 rounded'
-              placeholder='Age (optional)'
-              value={age}
-              onChange={(e) => setAge(e.target.value)}
-            />
-            <input
-              className='w-full border px-3 py-2 rounded'
-              placeholder='Skills (comma separated)'
-              value={skills}
-              onChange={(e) => setSkills(e.target.value)}
-            />
-            <input
-              className='w-full border px-3 py-2 rounded'
-              placeholder='Education (optional)'
-              value={education}
-              onChange={(e) => setEducation(e.target.value)}
-            />
-            <textarea
-              className='w-full border px-3 py-2 rounded'
-              placeholder='About you (optional)'
-              value={about}
-              onChange={(e) => setAbout(e.target.value)}
-              rows={3}
-            ></textarea>
-          </>
-        )}
-        {role === 'client' && (
-          <>
-            <input
-              className='w-full border px-3 py-2 rounded'
-              placeholder='Company / Organization (optional)'
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-            />
-            <textarea
-              className='w-full border px-3 py-2 rounded'
-              placeholder='About you or your company (optional)'
-              value={about}
-              onChange={(e) => setAbout(e.target.value)}
-              rows={3}
-            ></textarea>
-          </>
-        )}
-        <button type='submit' className='w-full btn-indigo'>Sign up</button>
-      </form>
-    </div>
-  );
+  return <div className='max-w-md mx-auto card'>
+    <h1 className='text-xl font-semibold mb-4'>Join GoGig</h1>
+    <p className='mb-4'>Create a test account. Optional public profile details can be added later; do not enter sensitive information.</p>
+    {error && <p role='alert' className='text-red-600 mb-2'>{error}</p>}
+    <form onSubmit={handleSubmit} className='space-y-4'>
+      <label className='form-label'>Display name<input className='w-full' autoComplete='name' value={name} onChange={e=>setName(e.target.value)} maxLength={100} required /></label>
+      <label className='form-label'>Email address<input className='w-full' type='email' autoComplete='email' value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} required /></label>
+      <label className='form-label'>Password (10–128 characters)<input className='w-full' type='password' autoComplete='new-password' value={password} onChange={e=>setPassword(e.target.value)} minLength={10} maxLength={128} required /></label>
+      <label className='form-label'>Account role<select className='w-full' value={role} onChange={e=>setRole(e.target.value)}><option value='client'>Client</option><option value='freelancer'>Freelancer</option></select></label>
+      <fieldset className='space-y-3'>
+        <legend className='font-semibold'>Required acknowledgments for testing</legend>
+        <p className='text-sm'>These documents are review drafts, not approved commercial terms. Your acknowledgment is recorded with its version and time.</p>
+        <p className='text-sm'><Link to='/terms-and-conditions' target='_blank' rel='noopener' className='underline'>Read Terms & Conditions (opens in new tab)</Link></p>
+        <label className='flex items-start gap-3'><input type='checkbox' checked={terms} onChange={e=>setTerms(e.target.checked)} required /> <span>I have read the draft terms and agree to follow the acceptable-use rules during testing.</span></label>
+        <p className='text-sm'><Link to='/privacy-policy' target='_blank' rel='noopener' className='underline'>Read Privacy Policy (opens in new tab)</Link></p>
+        <label className='flex items-start gap-3'><input type='checkbox' checked={privacyNotice} onChange={e=>setPrivacyNotice(e.target.checked)} required /> <span>I acknowledge the privacy notice. This is not consent to marketing or unrelated processing.</span></label>
+      </fieldset>
+      <button type='submit' disabled={busy} className='w-full btn-indigo'>{busy ? 'Creating account…' : 'Create test account'}</button>
+    </form>
+  </div>
 }
