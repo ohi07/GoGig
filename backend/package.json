@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "admin:setup": "node --env-file-if-exists=.env admin.js"
+    "admin:setup": "node --env-file-if-exists=.env admin.js",
+    "test": "node --test"
   },
   "keywords": [
     "gogig",
@@ -14,6 +15,8 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "redis": "^6.4.0",
+    "sharp": "^0.35.6",
     "stripe": "^23.2.0"
   },
   "engines": {

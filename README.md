@@ -52,3 +52,7 @@ The rebuilt project starts with fresh data. To reuse your own v7 data, work from
 The app stores data in a local JSON file and is designed to run as a single Node.js process. The React production build is served by the API process on the same origin. Use the backend on a private machine or development environment, and back up both the database and uploads if you need their contents.
 
 Workspace photograph by Domenico Loia on Unsplash.
+
+## Performance and UI/UX audit
+
+See [the audit, API compatibility notes, deployment guidance, and verification matrix](docs/performance-ui-audit.md).

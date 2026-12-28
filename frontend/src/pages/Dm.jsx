@@ -1,3 +1,5 @@
+import Skeleton from '../components/Skeleton'
+import { fetchList } from '../utils/paging'
 import React, { useCallback, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -25,7 +27,7 @@ export default function Dm() {
       const headers = { Authorization: `Bearer ${token}` }
       const [profile, thread] = await Promise.all([
         fetch(`/api/users/${otherId}`, { headers, signal }),
-        fetch(`/api/dm/${otherId}/messages`, { headers, signal }),
+        fetchList(`/api/dm/${otherId}/messages`, { headers, signal }),
       ])
       if (profile.ok) {
         const data = await profile.json()
@@ -92,7 +94,7 @@ export default function Dm() {
 
   if (!authLoading && !user) return <p>Log in to view direct messages.</p>
   if (loading) {
-    return <p>Loading chat…</p>
+    return <Skeleton label='Loading dm' />
   }
   // Determine header title
   const header = otherUser
@@ -108,7 +110,7 @@ export default function Dm() {
         style={{ backgroundColor: 'var(--card-bg)' }}
       >
         {messages.length === 0 && (
-          <p className='text-gray-500'>No messages yet.</p>
+          <p className='text-gray-500'>No messages yet. Send the first message below.</p>
         )}
         {messages.map((m) => {
           const isSender = user && m.senderId === user.id;
@@ -121,7 +123,7 @@ export default function Dm() {
               onDoubleClick={() => handleReact(m.id)}
             >
               <div
-                className='max-w-xs px-3 py-2 rounded-lg'
+                className='max-w-full sm:max-w-xs min-w-0 px-3 py-2 rounded-lg'
                 style={{
                   backgroundColor: isSender
                     ? 'var(--primary)'
@@ -148,7 +150,7 @@ export default function Dm() {
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
-            className='flex-1 border px-3 py-2 rounded'
+            className='flex-1 min-w-0 border px-3 py-2 rounded'
             placeholder='Write a message…'
             style={{
               backgroundColor: 'var(--card-bg)',

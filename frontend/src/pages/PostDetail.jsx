@@ -1,4 +1,8 @@
-import React, { useEffect, useState } from 'react'
+import { fetchNested } from '../utils/paging'
+import ResponsiveImage from '../components/ResponsiveImage'
+import Skeleton from '../components/Skeleton'
+import { fetchProfiles } from '../utils/paging'
+import React, { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -20,42 +24,41 @@ export default function PostDetail() {
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
 
-  // Toggle heart on post
-  async function togglePostReaction(idPost) {
-    const token = localStorage.getItem('token');
-    if (!token) return;
+  const locks = useRef(new Set())
+  const [pending, setPending] = useState({})
+  const [reactionError, setReactionError] = useState('')
+  async function toggleReaction(key, item, path, update) {
+    const token = localStorage.getItem('token')
+    if (!token || !user || !item || locks.current.has(key)) return
+    locks.current.add(key)
+    setPending(previous => ({ ...previous, [key]: true }))
+    setReactionError('')
+    const before = item.reactions || {}
+    const optimistic = { ...before }
+    if (optimistic[user.id]) delete optimistic[user.id]
+    else optimistic[user.id] = true
+    update(optimistic)
     try {
-      const res = await fetch(`/api/posts/${idPost}/react`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setPost((prev) => prev ? { ...prev, reactions: data.reactions } : prev);
-      }
-    } catch (err) {
-      // ignore
+      const res = await fetch(path, { method: 'POST', headers: { Authorization: 'Bearer ' + token } })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Reaction failed')
+      update(data.reactions)
+    } catch {
+      update(before)
+      setReactionError('Reaction could not be saved. Refresh before retrying.')
+    } finally {
+      locks.current.delete(key)
+      setPending(previous => ({ ...previous, [key]: false }))
     }
   }
-
-  // Toggle heart on comment
-  async function toggleCommentReaction(commentId) {
-    const token = localStorage.getItem('token');
-    if (!token) return;
-    try {
-      const res = await fetch(`/api/posts/${id}/comments/${commentId}/react`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setComments((prev) =>
-          prev.map((c) => (c.id === commentId ? { ...c, reactions: data.reactions } : c))
-        );
-      }
-    } catch (err) {
-      // ignore
-    }
+  function togglePostReaction(idPost) {
+    return toggleReaction('post:' + idPost, post, '/api/posts/' + idPost + '/react',
+      reactions => setPost(previous => previous?.id === idPost ? { ...previous, reactions } : previous))
+  }
+  function toggleCommentReaction(commentId) {
+    return toggleReaction('comment:' + commentId, comments.find(c => c.id === commentId),
+      '/api/posts/' + id + '/comments/' + commentId + '/react',
+      reactions => setComments(previous => previous.map(c => c.id === commentId ? { ...c, reactions } : c)))
   }
 
   useEffect(() => {
@@ -68,30 +71,16 @@ export default function PostDetail() {
     setMessage('')
     try {
       const token = localStorage.getItem('token')
-      const res = await fetch(`/api/posts/${id}`, {
+      const res = await fetchNested(`/api/posts/${id}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
+      }, ['comments'])
       const data = await res.json()
       if (res.ok) {
         setPost(data)
         setComments(data.comments || [])
         // Fetch author and commenter user details
         const ids = [data.userId, ...(data.comments || []).map((c) => c.userId)]
-        const unique = Array.from(new Set(ids))
-        const newMap = {}
-        for (const uid of unique) {
-          try {
-            const resUser = await fetch(`/api/users/${uid}`, {
-              headers: token ? { Authorization: `Bearer ${token}` } : {},
-            })
-            const userData = await resUser.json()
-            if (resUser.ok) {
-              newMap[uid] = userData
-            }
-          } catch (err) {
-            // ignore
-          }
-        }
+        const newMap = await fetchProfiles(ids, token).catch(() => ({}))
         setUserMap((prev) => ({ ...prev, ...newMap }))
       } else {
         setPost(null)
@@ -170,7 +159,7 @@ export default function PostDetail() {
   }
 
   if (loading) {
-    return <p>Loading post…</p>
+    return <Skeleton label='Loading postdetail' />
   }
   if (!post) {
     return <p className='text-red-500'>{message || 'Post not available'}</p>
@@ -205,10 +194,10 @@ export default function PostDetail() {
               src = backend + src
             }
             return (
-              <img
+              <ResponsiveImage
                 src={src}
                 alt='avatar'
-                className='w-8 h-8 rounded-full object-cover'
+                className='w-8 h-8 rounded-full object-cover' width={32} height={32} thumbnail
               />
             )
           })()}
@@ -231,10 +220,10 @@ export default function PostDetail() {
         </div>
         <p style={{ color: 'var(--text)' }}>{post.content}</p>
         {imageSrc && (
-          <img
+          <ResponsiveImage
             src={imageSrc}
             alt='post visual'
-            className='mt-2 w-full max-h-96 object-cover rounded'
+            className='mt-2 w-full h-96 object-cover rounded' width={640} height={384}
           />
         )}
         {/* Reaction for post */}
@@ -242,7 +231,7 @@ export default function PostDetail() {
           {user && (
             <button
               type='button'
-              onClick={() => togglePostReaction(post.id)}
+              onClick={() => togglePostReaction(post.id)} disabled={pending['post:' + post.id]} aria-pressed={Boolean(post.reactions?.[user.id])} aria-label='Toggle heart reaction'
               className='flex items-center gap-1'
               style={{ color: post.reactions && post.reactions[user?.id] ? 'red' : 'var(--primary)' }}
             >
@@ -272,11 +261,12 @@ export default function PostDetail() {
         </div>
       </div>
 
+      {reactionError && <p role='alert' className='text-red-600'>{reactionError}</p>}
       {/* Comments section */}
       <div className='card p-4'>
         <h3 className='text-lg font-semibold mb-2'>Comments</h3>
         {comments.length === 0 && (
-          <p className='text-gray-500'>No comments yet.</p>
+          <p className='text-gray-500'>No comments yet. {user ? 'Add the first comment below.' : <Link className='underline' to='/login'>Sign in to comment</Link>}</p>
         )}
         <ul className='space-y-3 mb-4'>
           {comments.map((c) => {
@@ -311,7 +301,7 @@ export default function PostDetail() {
                 {user && (
                   <button
                     type='button'
-                    onClick={() => toggleCommentReaction(c.id)}
+                    onClick={() => toggleCommentReaction(c.id)} disabled={pending['comment:' + c.id]} aria-pressed={Boolean(reacted)} aria-label='Toggle comment reaction'
                     className='mt-1 text-xs flex items-center gap-1'
                     style={{ color: reacted ? 'red' : 'var(--primary)' }}
                   >

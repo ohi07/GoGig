@@ -1,4 +1,5 @@
-﻿import React from 'react'
+import React from 'react'
+import ResponsiveImage from './ResponsiveImage'
 import { Link } from 'react-router-dom'
 
 export default function GigCard({ gig }) {
@@ -9,7 +10,7 @@ export default function GigCard({ gig }) {
    * gig includes an `image` field we treat it as a relative path under
    * `/uploads/` and prefix it with the backend origin.  Absolute URLs are
    * used as‑is.  When no image is present we fall back to a tiny base64
-   * placeholder so that the `<img>` tag never collapses or shows the alt
+   * placeholder so that the `<ResponsiveImage width={80} height={80} thumbnail>` tag never collapses or shows the alt
    * text.  A remote placeholder was removed because it fails when offline.
    */
   const tinyPlaceholder =
@@ -45,12 +46,12 @@ export default function GigCard({ gig }) {
   return (
     <div className='card hover:shadow-lg transition-shadow flex flex-col'>
       <div className='flex items-center gap-4'>
-        <img
+        <ResponsiveImage width={80} height={80} thumbnail
           src={imageSrc}
           alt=''
           className='w-20 h-20 rounded-md object-cover flex-shrink-0'
         />
-        <div className='flex-1'>
+        <div className='flex-1 min-w-0'>
           <h3 className='text-lg font-semibold' style={{ color: 'var(--text)' }}>
             {gig.title}
           </h3>

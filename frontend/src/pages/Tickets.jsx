@@ -1,3 +1,5 @@
+import { fetchList } from '../utils/paging'
+import Skeleton from '../components/Skeleton'
 import React, { useCallback, useState } from 'react'
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -34,14 +36,14 @@ export default function Tickets() {
       const token = localStorage.getItem('token')
       const headers = { Authorization: `Bearer ${token}` }
       const path = ticketId ? `/api/tickets/${ticketId}` : '/api/tickets'
-      const response = await fetch(path, { headers, signal })
+      const response = await (ticketId ? fetch : fetchList)(path, { headers, signal })
       const data = await response.json()
       if (signal.aborted) return
       if (!response.ok) throw new Error(data.error || 'Unable to load support tickets')
       if (!ticketId) {
         setTickets(data)
       } else {
-        const reply = await fetch(`${path}/messages`, { headers, signal })
+        const reply = await fetchList(`${path}/messages`, { headers, signal })
         const thread = await reply.json()
         if (signal.aborted) return
         if (!reply.ok) throw new Error(thread.error || 'Unable to load messages')
@@ -135,7 +137,7 @@ export default function Tickets() {
   }
 
   if (authLoading || (user && loading)) {
-    return <p>Loading…</p>
+    return <Skeleton label='Loading tickets' />
   }
   if (!user) return <p><Link to='/login' className='underline'>Log in</Link> to use support tickets.</p>
 
@@ -153,7 +155,7 @@ export default function Tickets() {
           <button onClick={handleCloseTicket} className='mt-1 mb-3 px-3 py-1 bg-red-500 text-white rounded'>Close Ticket</button>
         )}
         <div className='border rounded p-3 mb-4 max-h-96 overflow-y-auto'>
-          {messages.length === 0 && <p>No messages yet.</p>}
+          {messages.length === 0 && <p>No messages yet. Use the reply form to start the conversation.</p>}
           {messages.map((m) => (
             <div key={m.id} className='mb-3'>
               <p className='text-sm font-semibold' style={{ color: m.senderRole === 'admin' || m.senderRole === 'moderator' ? 'var(--primary)' : 'var(--text)' }}>
@@ -206,7 +208,7 @@ export default function Tickets() {
         </form>
       </div>
       <h3 className='text-xl font-semibold mb-2'>{user.role === 'admin' || user.moderator ? 'Ticket queue' : 'Your tickets'}</h3>
-      {tickets.length === 0 && <p>No tickets yet.</p>}
+      {tickets.length === 0 && <p>No tickets yet. Use the form above to contact support.</p>}
       <ul className='space-y-4'>
         {tickets.map((t) => (
           <li key={t.id}>

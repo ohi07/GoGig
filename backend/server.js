@@ -3,8 +3,11 @@ const fs = require('fs').promises;
 const path = require('path');
 const { URL } = require('url');
 const crypto = require('crypto');
+const sharp = require('sharp');
 
-const { readDb, writeDb } = require('./db');
+const { readDb, writeDb, withRequestDb } = require('./db');
+const { paginate, sendBuffer } = require('./performance');
+const { publicJobs } = require('./public-cache');
 const { hashPassword, verifyPassword, issueToken, tokenRecord } = require('./security');
 const live = require('./live');
 const orders = require('./orders');
@@ -49,8 +52,11 @@ function hasRole(user, role) {
 
 // Simplify writing JSON responses
 function sendJson(res, status, data) {
-  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(data));
+  if (status === 200) {
+    try { data = paginate(res.req, res, data); }
+    catch (error) { status = 400; data = { error: error.message }; }
+  }
+  sendBuffer(res, status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, Buffer.from(JSON.stringify(data)));
 }
 
 // Serve a static file from the frontend directory. If the file is not found
@@ -85,10 +91,68 @@ async function saveImage(data) {
   const jpeg = type === 'jpeg' && bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'));
   const webp = type === 'webp' && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
   if ((!png && !jpeg && !webp) || bytes.length > 5 * 1024 * 1024) return null;
-  const filename = generateId() + '.' + type;
+  const id = generateId();
+  const variants = [['sm', 320], ['md', 640], ['lg', 1280]];
   await fs.mkdir(uploadDir, { recursive: true });
-  await fs.writeFile(path.join(uploadDir, filename), bytes);
-  return '/uploads/' + filename;
+  const created = [];
+  try {
+    const input = sharp(bytes, { limitInputPixels: 40_000_000, failOn: 'error' });
+    const metadata = await input.metadata();
+    // Preserve animated uploads rather than silently dropping frames.
+    if (metadata.pages > 1) {
+      const filename = id + '.' + type;
+      await fs.writeFile(path.join(uploadDir, filename), bytes);
+      return '/uploads/' + filename;
+    }
+    for (const [name, size] of variants) {
+      const target = path.join(uploadDir, id + '-' + name + '.webp');
+      created.push(target);
+      await input.clone().rotate().resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 82 }).toFile(target);
+    }
+    return '/uploads/' + id + '-lg.webp';
+  } catch (error) {
+    await Promise.allSettled(created.map(file => fs.unlink(file)));
+    if (error.code) throw error;
+    return null;
+  }
+}
+
+function projectProfile(target, currentUser) {
+    // Determine what fields to return
+    const isSelf = currentUser && currentUser.id === target.id;
+    const isAdminViewer = currentUser && currentUser.role === 'admin';
+    const isModViewer = currentUser && currentUser.moderator;
+    // Base profile always contains id, name, role and avatar
+    const profile = {
+      id: target.id,
+      name: target.name,
+      role: target.role,
+      avatar: target.avatar || null,
+      // include moderator status for all viewers so they can see mod badges
+      moderator: !!target.moderator,
+      // always include banned and warned flags so users can see if someone is banned or warned
+      banned: !!target.banned,
+      warned: !!target.warned,
+    };
+    // Only include sensitive details (age, skills, education, company, about, createdAt) if
+    // the user is not a private admin view.  Admins have private profiles
+    // but should still show their name and avatar.  If the target is not an admin
+    // or the viewer is the same user or an admin or moderator, include the extra info.
+    const canViewDetails = target.role !== 'admin' || isSelf || isAdminViewer || isModViewer;
+    if (canViewDetails) {
+      profile.age = target.age || null;
+      profile.skills = target.skills || [];
+      profile.education = target.education || null;
+      profile.company = target.company || null;
+      profile.about = target.about || null;
+      profile.createdAt = target.createdAt;
+    }
+    // Only include email if self or admin viewer
+    if (isSelf || isAdminViewer) {
+      profile.email = target.email;
+    }
+    return profile;
 }
 
 async function handleRequest(req, res, pathname) {
@@ -110,7 +174,7 @@ async function handleRequest(req, res, pathname) {
       const contentType = {
         '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
       }[path.extname(resolved).toLowerCase()] || 'application/octet-stream';
-      res.writeHead(200, { 'Content-Type': contentType });
+      res.writeHead(200, { 'Content-Type': contentType, ...(/^[a-z0-9]+-[a-f0-9]+-(sm|md|lg)\.webp$/.test(relPath) ? { 'Cache-Control': 'public, max-age=31536000, immutable' } : {}) });
       res.end(content);
       return;
     } catch (err) {
@@ -280,19 +344,20 @@ async function handleRequest(req, res, pathname) {
   }
 
   if (pathname === '/api/jobs' && req.method === 'GET') {
-    const user = await authenticate(req);
-    const db = await readDb();
     let jobs;
-    if (user && user.role === 'client') {
-      // Clients see their own jobs, regardless of flag
-      jobs = db.jobs.filter((j) => j.clientId === user.id);
-    } else if (user && user.role === 'admin') {
-      // Admins see all jobs
-      jobs = db.jobs;
+    if (!req.headers.authorization) {
+      jobs = await publicJobs(async () => (await readDb()).jobs.filter(j => j.status === 'open' && !j.flagged));
     } else {
-      // Freelancers and unauthenticated users see only open jobs that are not flagged
-      jobs = db.jobs.filter((j) => j.status === 'open' && !j.flagged);
+      const user = await authenticate(req);
+      const db = await readDb();
+      if (user && user.role === 'client') jobs = db.jobs.filter(j => j.clientId === user.id);
+      else if (user && user.role === 'admin') jobs = db.jobs;
+      else jobs = db.jobs.filter(j => j.status === 'open' && !j.flagged);
     }
+    const params = new URL(req.url, 'http://localhost').searchParams;
+    const query = (params.get('q') || '').trim().toLowerCase();
+    if (query) jobs = jobs.filter(job => [job.title, job.description].some(value => String(value || '').toLowerCase().includes(query)));
+    if (params.get('sort') === 'newest') jobs = jobs.slice().reverse();
     return sendJson(res, 200, jobs);
   }
 
@@ -988,8 +1053,8 @@ async function handleRequest(req, res, pathname) {
       proposals = db.proposals.filter((p) => p.freelancerId === currentUser.id);
     } else if (currentUser.role === 'client') {
       // Proposals for client's jobs
-      const jobIds = db.jobs.filter((j) => j.clientId === currentUser.id).map((j) => j.id);
-      proposals = db.proposals.filter((p) => jobIds.includes(p.jobId));
+      const jobIds = new Set(db.jobs.filter((j) => j.clientId === currentUser.id).map((j) => j.id));
+      proposals = db.proposals.filter((p) => jobIds.has(p.jobId));
     } else if (currentUser.role === 'admin') {
       proposals = db.proposals;
     } else if (currentUser.moderator) {
@@ -997,9 +1062,11 @@ async function handleRequest(req, res, pathname) {
       proposals = db.proposals;
     }
     // For each proposal, include job details
+    const jobsById = new Map(db.jobs.map(j => [j.id, j]));
+    const usersById = new Map(db.users.map(u => [u.id, u]));
     const result = proposals.map((p) => {
-      const job = db.jobs.find((j) => j.id === p.jobId) || null;
-      const freelancer = db.users.find((u) => u.id === p.freelancerId) || null;
+      const job = jobsById.get(p.jobId) || null;
+      const freelancer = usersById.get(p.freelancerId) || null;
       return { ...p, job, freelancer: freelancer ? { id: freelancer.id, name: freelancer.name } : null };
     });
     return sendJson(res, 200, result);
@@ -1137,6 +1204,22 @@ async function handleRequest(req, res, pathname) {
   // GET /api/users/:id - public profile.  Returns limited information
   // about the user.  Admin profiles are private unless requested by
   // another admin or the admin themselves.
+  // Bounded batch summaries, with the same privacy rules as individual profiles.
+  if (pathname === '/api/user-profiles' && req.method === 'GET') {
+    const ids = [...new Set(new URL(req.url, 'http://localhost').searchParams.getAll('id'))];
+    if (ids.length > 100) return sendJson(res, 400, { error: 'Request at most 100 profiles' });
+    const viewer = await authenticate(req);
+    const db = await readDb();
+    const usersById = new Map(db.users.map(user => [user.id, user]));
+    // Send only fields required for list cards, never email or detailed profile data.
+    return sendJson(res, 200, ids.flatMap(id => {
+      const target = usersById.get(id);
+      if (!target) return [];
+      const { name, role, avatar, moderator, banned, warned } = projectProfile(target, viewer);
+      return [{ id, name, role, avatar, moderator, banned, warned }];
+    }));
+  }
+
   const userGetMatch = pathname.match(/^\/api\/users\/([^\/]+)$/);
   if (userGetMatch && req.method === 'GET') {
     const targetId = userGetMatch[1];
@@ -1146,40 +1229,7 @@ async function handleRequest(req, res, pathname) {
     if (!target) {
       return sendJson(res, 404, { error: 'User not found' });
     }
-    // Determine what fields to return
-    const isSelf = currentUser && currentUser.id === target.id;
-    const isAdminViewer = currentUser && currentUser.role === 'admin';
-    const isModViewer = currentUser && currentUser.moderator;
-    // Base profile always contains id, name, role and avatar
-    const profile = {
-      id: target.id,
-      name: target.name,
-      role: target.role,
-      avatar: target.avatar || null,
-      // include moderator status for all viewers so they can see mod badges
-      moderator: !!target.moderator,
-      // always include banned and warned flags so users can see if someone is banned or warned
-      banned: !!target.banned,
-      warned: !!target.warned,
-    };
-    // Only include sensitive details (age, skills, education, company, about, createdAt) if
-    // the user is not a private admin view.  Admins have private profiles
-    // but should still show their name and avatar.  If the target is not an admin
-    // or the viewer is the same user or an admin or moderator, include the extra info.
-    const canViewDetails = target.role !== 'admin' || isSelf || isAdminViewer || isModViewer;
-    if (canViewDetails) {
-      profile.age = target.age || null;
-      profile.skills = target.skills || [];
-      profile.education = target.education || null;
-      profile.company = target.company || null;
-      profile.about = target.about || null;
-      profile.createdAt = target.createdAt;
-    }
-    // Only include email if self or admin viewer
-    if (isSelf || isAdminViewer) {
-      profile.email = target.email;
-    }
-    return sendJson(res, 200, profile);
+    return sendJson(res, 200, projectProfile(target, currentUser));
   }
 
   // PUT /api/users/me - update own profile.  Accepts partial updates for
@@ -1271,6 +1321,7 @@ async function handleRequest(req, res, pathname) {
     }
     const isAdminOrMod = currentUser && (currentUser.role === 'admin' || currentUser.moderator);
     const isSelf = currentUser && currentUser.id === targetId;
+    const usersById = new Map(db.users.map(u => [u.id, u]));
     const reviews = db.reviews
       .filter((r) => r.revieweeId === targetId)
       .filter((r) => {
@@ -1278,7 +1329,7 @@ async function handleRequest(req, res, pathname) {
         return isAdminOrMod || isSelf;
       })
       .map((r) => {
-        const reviewer = db.users.find((u) => u.id === r.reviewerId) || null;
+        const reviewer = usersById.get(r.reviewerId) || null;
         return {
           id: r.id,
           jobId: r.jobId,
@@ -1676,7 +1727,7 @@ async function handleRequest(req, res, pathname) {
     }
     const db = await readDb();
     // Build a map of other user -> { lastMessage, unreadCount }
-    const convoMap = {};
+    const convoMap = Object.create(null);
     for (const msg of db.dms) {
       if (msg.senderId !== currentUser.id && msg.recipientId !== currentUser.id) continue;
       // Skip notifications when building conversation list
@@ -1696,8 +1747,9 @@ async function handleRequest(req, res, pathname) {
     }
     // Build result array
     const conversations = [];
+    const usersById = new Map(db.users.map(u => [u.id, u]));
     for (const otherId of Object.keys(convoMap)) {
-      const otherUser = db.users.find((u) => u.id === otherId);
+      const otherUser = usersById.get(otherId);
       if (!otherUser) continue;
       conversations.push({
         otherId,
@@ -1887,7 +1939,7 @@ async function handleRequest(req, res, pathname) {
       return sendJson(res, 403, { error: 'You do not have permission to delete this post' });
     }
     // Extract optional reason from query parameter
-    const reason = parsedUrl.searchParams.get('reason') || '';
+    const reason = new URL(req.url, 'http://localhost').searchParams.get('reason') || '';
     // Remove post and its comments
     db.posts.splice(postIndex, 1);
     db.postComments = db.postComments.filter((c) => c.postId !== postId);
@@ -2031,10 +2083,11 @@ async function handleRequest(req, res, pathname) {
     if (ticket.userId !== currentUser.id && currentUser.role !== 'admin' && !currentUser.moderator) {
       return sendJson(res, 403, { error: 'Forbidden' });
     }
+    const usersById = new Map(db.users.map(u => [u.id, u]));
     const messages = db.ticketMessages
       .filter((m) => m.ticketId === ticketId)
       .map((m) => {
-        const sender = db.users.find((u) => u.id === m.senderId);
+        const sender = usersById.get(m.senderId);
         const staff = m.senderId !== ticket.userId && ['admin', 'moderator'].includes(m.senderRole);
         const senderDisplay = staff ? (m.senderRole === 'admin' ? 'ADMIN' : 'MOD') : sender?.name || 'Unknown';
         const { senderId, ...message } = m;
@@ -2291,8 +2344,7 @@ async function handleRequest(req, res, pathname) {
       const file = (requested !== frontendDir && await serveStatic(requested))
         || (!path.extname(pathname) && await serveStatic(path.join(frontendDir, 'index.html')));
       if (file) {
-        res.writeHead(200, { 'Content-Type': file.contentType });
-        return res.end(req.method === 'HEAD' ? undefined : file.content);
+        return sendBuffer(res, 200, { 'Content-Type': file.contentType }, file.content);
       }
     }
   }
@@ -2334,7 +2386,7 @@ const server = http.createServer({ requestTimeout: 30000 }, async (req, res) => 
         }
       }
     }
-    const job = pending.then(() => handleRequest(req, res, pathname));
+    const job = pending.then(() => withRequestDb(() => handleRequest(req, res, pathname)));
     pending = job.catch(() => {});
     await job;
   } catch (error) {
