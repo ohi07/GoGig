@@ -6,7 +6,7 @@ const fs = require('node:fs/promises');
 const { dbFile } = require('./db');
 const { createClient } = require('redis');
 const TTL = 30;
-const namespace = crypto.createHash('sha256').update(dbFile).digest('hex').slice(0, 24);
+const namespace = crypto.createHash('sha256').update((process.env.GOGIG_CACHE_NAMESPACE || '') + ':' + dbFile).digest('hex').slice(0, 24);
 let client;
 let retryAt = 0;
 
@@ -42,16 +42,24 @@ async function publicJobs(load) {
   try {
     const stat = await fs.stat(dbFile, { bigint: true });
     key = 'gogig:v1:' + namespace + ':public-jobs:' + [stat.ino, stat.mtimeNs, stat.size].join('-');
-    const cached = await withTimeout(cache.get(key));
+    const cached = await withTimeout(cache.get(key)).catch(error => {
+      if (cache.isOpen) { try { cache.destroy(); } catch {} }
+      throw error;
+    });
     if (cached) {
       const jobs = JSON.parse(cached);
       if (Array.isArray(jobs) && jobs.every(job => job.status === 'open' && !job.flagged)) return jobs;
     }
   } catch { /* fall back to authoritative JSON */ }
   const jobs = await load();
-  if (key) {
+  if (key && cache.isReady) {
     // Never delay the response on a cache fill; stale generations expire.
-    cache.set(key, JSON.stringify(jobs), { EX: TTL }).catch(() => {});
+    const payload = JSON.stringify(jobs);
+    if (Buffer.byteLength(payload) <= 1024 * 1024) {
+      withTimeout(cache.set(key, payload, { EX: TTL })).catch(() => {
+        if (cache.isOpen) { try { cache.destroy(); } catch {} }
+      });
+    }
   }
   return jobs;
 }

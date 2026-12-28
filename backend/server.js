@@ -1939,7 +1939,7 @@ async function handleRequest(req, res, pathname) {
       return sendJson(res, 403, { error: 'You do not have permission to delete this post' });
     }
     // Extract optional reason from query parameter
-    const reason = parsedUrl.searchParams.get('reason') || '';
+    const reason = new URL(req.url, 'http://localhost').searchParams.get('reason') || '';
     // Remove post and its comments
     db.posts.splice(postIndex, 1);
     db.postComments = db.postComments.filter((c) => c.postId !== postId);

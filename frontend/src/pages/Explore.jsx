@@ -36,6 +36,7 @@ export default function Explore() {
   const [morePosts, setMorePosts] = useState(false)
   const [moreJobs, setMoreJobs] = useState(false)
   const searchRequest = useRef(null)
+  const postPageRequest = useRef(null)
   const reactionLocks = useRef(new Set())
   const [reactionPending, setReactionPending] = useState({})
   const [reactionError, setReactionError] = useState('')
@@ -44,13 +45,15 @@ export default function Explore() {
 
   useEffect(() => {
     const controller = new AbortController()
+    postPageRequest.current?.abort()
+    setMorePosts(false)
     setLoading(true)
     setPosts([])
     setError('')
     setPostCursor(null)
     fetchPage('/api/posts', { headers, signal: controller.signal })
       .then(async ({ items, next }) => {
-        const profiles = await fetchProfiles(items.map(post => post.userId), token, controller.signal)
+        const profiles = await fetchProfiles(items.map(post => post.userId), token, controller.signal).catch(() => ({}))
         if (controller.signal.aborted) return
         setUserMap(profiles)
         setPosts(items)
@@ -58,7 +61,7 @@ export default function Explore() {
       })
       .catch(() => { if (!controller.signal.aborted) setError('Failed to load posts. Refresh to retry.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => controller.abort()
+    return () => { controller.abort(); postPageRequest.current?.abort() }
   }, [token])
 
   async function loadJobs(cursor, controller) {
@@ -96,15 +99,18 @@ export default function Explore() {
 
   async function loadMorePosts() {
     if (!postCursor || morePosts) return
+    const controller = new AbortController()
+    postPageRequest.current = controller
     setMorePosts(true)
     try {
-      const { items, next } = await fetchPage('/api/posts', { headers }, { cursor: postCursor })
-      const profiles = await fetchProfiles(items.map(post => post.userId), token)
+      const { items, next } = await fetchPage('/api/posts', { headers, signal: controller.signal }, { cursor: postCursor })
+      const profiles = await fetchProfiles(items.map(post => post.userId), token, controller.signal).catch(() => ({}))
+      if (controller.signal.aborted) return
       setUserMap(previous => ({ ...previous, ...profiles }))
       setPosts(previous => [...previous, ...items.filter(item => !previous.some(post => post.id === item.id))])
       setPostCursor(next)
-    } catch { setError('Unable to load more posts. Refresh to retry.') }
-    finally { setMorePosts(false) }
+    } catch { if (!controller.signal.aborted) setError('Unable to load more posts. Refresh to retry.') }
+    finally { if (!controller.signal.aborted) setMorePosts(false) }
   }
 
   // One in-flight toggle per post; restore only the changed post on failure.

@@ -1,3 +1,4 @@
+import { fetchNested } from '../utils/paging'
 import ResponsiveImage from '../components/ResponsiveImage'
 import Skeleton from '../components/Skeleton'
 import { fetchList } from '../utils/paging'
@@ -37,9 +38,9 @@ export default function GigDetail() {
     setLoading(true)
     try {
       const token = localStorage.getItem('token')
-      const res = await fetch(`/api/jobs/${id}`, {
+      const res = await fetchNested(`/api/jobs/${id}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
-      })
+      }, ['proposals'])
       const data = await res.json()
       if (res.ok) {
         setJob({ ...data })
@@ -278,7 +279,7 @@ export default function GigDetail() {
               rows={4}
               required
             ></textarea>
-            <div className='flex gap-2'>
+            <div className='flex flex-col sm:flex-row gap-2'>
               <select
                 value={bidCurrency}
                 onChange={(e) => setBidCurrency(e.target.value)}
@@ -291,7 +292,7 @@ export default function GigDetail() {
                 <option value='Discuss'>Upon discussion</option>
               </select>
               <input
-                className='flex-1 border px-3 py-2 rounded'
+                className='flex-1 min-w-0 border px-3 py-2 rounded'
                 placeholder={bidCurrency === 'Discuss' ? 'Discuss' : 'Bid amount'}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}

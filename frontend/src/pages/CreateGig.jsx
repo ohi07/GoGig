@@ -107,7 +107,7 @@ export default function CreateGig() {
           rows={4}
           required
         ></textarea>
-        <div className='flex gap-2'>
+        <div className='flex flex-col sm:flex-row gap-2'>
           <select
             value={currency}
             onChange={(e) => {
@@ -123,7 +123,7 @@ export default function CreateGig() {
             <option value='Discuss'>Upon discussion</option>
           </select>
           <input
-            className='flex-1 border px-3 py-2 rounded'
+            className='flex-1 min-w-0 border px-3 py-2 rounded'
             placeholder={currency === 'Discuss' ? 'Discuss' : 'Budget amount'}
             value={budget}
             onChange={(e) => setBudget(e.target.value)}

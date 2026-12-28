@@ -41,3 +41,31 @@ export async function fetchProfiles(ids, token, signal) {
   }
   return profiles
 }
+
+// Embedded arrays (e.g. job proposals and post comments) have independent
+// cursor headers. Retain the first detail object while traversing its lists.
+export async function fetchNested(path, options = {}, fields) {
+  const url = new URL(path, window.location.origin)
+  for (const field of fields) url.searchParams.set(field + '_limit', '100')
+  const response = await fetch(url.pathname + url.search, options)
+  const data = await response.json()
+  if (!response.ok) return { ok: false, status: response.status, json: async () => data }
+  for (const field of fields) {
+    let cursor = response.headers.get('X-Next-Cursor-' + field)
+    if (!cursor || !Array.isArray(data[field])) continue
+    const seen = new Set(data[field].map(item => item.id))
+    while (cursor) {
+      const nextUrl = new URL(url)
+      for (const other of fields) if (other !== field) nextUrl.searchParams.set(other + '_limit', '1')
+      nextUrl.searchParams.set(field + '_cursor', cursor)
+      const next = await fetch(nextUrl.pathname + nextUrl.search, options)
+      const part = await next.json()
+      if (!next.ok) throw new Error(part.error || 'Unable to load detail list')
+      for (const item of part[field]) if (!seen.has(item.id)) { seen.add(item.id); data[field].push(item) }
+      const nextCursor = next.headers.get('X-Next-Cursor-' + field)
+      if (nextCursor === cursor) throw new Error('Detail cursor did not advance')
+      cursor = nextCursor
+    }
+  }
+  return { ok: true, status: response.status, json: async () => data }
+}

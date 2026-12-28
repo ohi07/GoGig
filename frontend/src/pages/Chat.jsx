@@ -155,7 +155,7 @@ export default function Chat() {
               onDoubleClick={() => handleReact(m.id)}
             >
               <div
-                className='max-w-xs px-3 py-2 rounded-lg'
+                className='max-w-full sm:max-w-xs min-w-0 px-3 py-2 rounded-lg'
                 style={{
                   backgroundColor: isSender
                     ? 'var(--primary)'
@@ -182,7 +182,7 @@ export default function Chat() {
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className='flex-1 border px-3 py-2 rounded'
+          className='flex-1 min-w-0 border px-3 py-2 rounded'
           placeholder='Write a message…'
           style={{
             backgroundColor: 'var(--card-bg)',

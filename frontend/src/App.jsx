@@ -1,30 +1,32 @@
-﻿import React from 'react'
+import React, { lazy, Suspense } from 'react'
+import Skeleton from './components/Skeleton'
 import { Routes, Route } from 'react-router-dom'
 import Home from './pages/Home'
-import Login from './pages/Login'
-import Signup from './pages/Signup'
-import Gigs from './pages/Gigs'
-import Explore from './pages/Explore'
-import PostDetail from './pages/PostDetail'
-import Inbox from './pages/Inbox'
-import Dm from './pages/Dm'
-import GigDetail from './pages/GigDetail'
-import CreateGig from './pages/CreateGig'
-import Dashboard from './pages/Dashboard'
-import Chat from './pages/Chat'
-import Profile from './pages/Profile'
-import Admin from './pages/Admin'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
-import Notifications from './pages/Notifications'
-import Tickets from './pages/Tickets'
-import Orders from './pages/Orders'
+
+const Login = lazy(() => import('./pages/Login'))
+const Signup = lazy(() => import('./pages/Signup'))
+const Explore = lazy(() => import('./pages/Explore'))
+const PostDetail = lazy(() => import('./pages/PostDetail'))
+const Inbox = lazy(() => import('./pages/Inbox'))
+const Dm = lazy(() => import('./pages/Dm'))
+const GigDetail = lazy(() => import('./pages/GigDetail'))
+const CreateGig = lazy(() => import('./pages/CreateGig'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Chat = lazy(() => import('./pages/Chat'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Admin = lazy(() => import('./pages/Admin'))
+const Notifications = lazy(() => import('./pages/Notifications'))
+const Tickets = lazy(() => import('./pages/Tickets'))
+const Orders = lazy(() => import('./pages/Orders'))
 
 export default function App(){
   return (
     <div className='min-h-screen flex flex-col'>
       <Navbar />
       <main className='flex-grow container py-8'>
+        <Suspense fallback={<Skeleton label='Loading page' />}>
         <Routes>
           <Route path='/' element={<Home />} />
           <Route path='/login' element={<Login />} />
@@ -50,6 +52,7 @@ export default function App(){
         <Route path='/tickets' element={<Tickets />} />
         <Route path='/tickets/:id' element={<Tickets />} />
         </Routes>
+        </Suspense>
       </main>
       <Footer />
     </div>

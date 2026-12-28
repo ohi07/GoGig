@@ -1,3 +1,4 @@
+import { fetchNested } from '../utils/paging'
 import Skeleton from '../components/Skeleton'
 import { fetchList } from '../utils/paging'
 import React, { useEffect, useState } from 'react'
@@ -35,9 +36,9 @@ export default function Admin() {
       setLoading(true)
       try {
         // Always fetch flagged jobs and proposals for moderators and admins
-        const flaggedRes = await fetch('/api/admin/flagged', {
+        const flaggedRes = await fetchNested('/api/admin/flagged', {
           headers: { Authorization: `Bearer ${token}` },
-        })
+        }, ['jobs', 'proposals'])
         const flaggedData = await flaggedRes.json()
         if (flaggedRes.ok) {
           setFlagged(flaggedData)
@@ -157,9 +158,9 @@ export default function Admin() {
   async function refresh() {
     // reload lists
     try {
-      const flaggedRes = await fetch('/api/admin/flagged', {
+      const flaggedRes = await fetchNested('/api/admin/flagged', {
         headers: { Authorization: `Bearer ${token}` }
-      })
+      }, ['jobs', 'proposals'])
       const flaggedData = await flaggedRes.json()
       if (flaggedRes.ok) setFlagged(flaggedData)
       if (user && (user.role === 'admin' || user.moderator)) {

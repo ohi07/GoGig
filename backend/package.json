@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "admin:setup": "node --env-file-if-exists=.env admin.js"
+    "admin:setup": "node --env-file-if-exists=.env admin.js",
+    "test": "node --test"
   },
   "keywords": [
     "gogig",

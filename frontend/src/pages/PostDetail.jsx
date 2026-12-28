@@ -1,3 +1,4 @@
+import { fetchNested } from '../utils/paging'
 import ResponsiveImage from '../components/ResponsiveImage'
 import Skeleton from '../components/Skeleton'
 import { fetchProfiles } from '../utils/paging'
@@ -70,9 +71,9 @@ export default function PostDetail() {
     setMessage('')
     try {
       const token = localStorage.getItem('token')
-      const res = await fetch(`/api/posts/${id}`, {
+      const res = await fetchNested(`/api/posts/${id}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
+      }, ['comments'])
       const data = await res.json()
       if (res.ok) {
         setPost(data)
