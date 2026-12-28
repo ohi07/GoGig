@@ -29,7 +29,7 @@ before(async () => {
   const jobs = Array.from({ length: 125 }, (_, i) => ({ id: 'seed-' + i, title: 'Design ' + i, description: 'A sample project '.repeat(10), status: 'open', flagged: false, clientId: 'seed-owner' }));
   jobs.push({ id: 'hidden', title: 'Private', status: 'flagged', flagged: true });
   await fs.writeFile(path.join(directory, 'db.json'), JSON.stringify({ jobs }));
-  server = spawn(process.execPath, [path.join(__dirname, '../server.js')], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', GOGIG_DB_FILE: path.join(directory, 'db.json'), GOGIG_UPLOAD_DIR: path.join(directory, 'uploads'), PAYMENT_MODE: 'demo', REDIS_URL: 'redis://127.0.0.1:1' }, stdio: 'ignore' });
+  server = spawn(process.execPath, [path.join(__dirname, '../server.js')], { env: { ...process.env, DATABASE_URL: '', VERCEL: '', VERCEL_ENV: '', GOGIG_REQUIRE_POLICY_ACK: '0', PORT: String(port), HOST: '127.0.0.1', GOGIG_DB_FILE: path.join(directory, 'db.json'), GOGIG_UPLOAD_DIR: path.join(directory, 'uploads'), PAYMENT_MODE: 'demo', REDIS_URL: 'redis://127.0.0.1:1' }, stdio: 'ignore' });
   for (let i=0; i<100; i++) {
     try { if ((await fetch(origin + '/api/jobs?limit=1')).ok) break; } catch {}
     if (i===99) throw new Error('Server did not start');

@@ -303,6 +303,8 @@ export default function Profile() {
                 onChange={(e) => {
                   const file = e.target.files[0]
                   if (file) {
+                    const max = import.meta.env.VITE_GOGIG_HOSTED_BACKEND === 'true' ? 2.8 : 5
+                    if (file.size > max * 1024 * 1024) { setError('Choose an image up to ' + max + ' MB.'); e.target.value = ''; return }
                     setRemoveAvatar(false)
                     const reader = new FileReader()
                     reader.onloadend = () => {

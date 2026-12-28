@@ -34,7 +34,9 @@ export default function CreateGig() {
 
   function handleImageChange(e) {
     const file = e.target.files[0]
-    if (!file) return
+    if (!file) { setImageBase64(null); return }
+    const max = import.meta.env.VITE_GOGIG_HOSTED_BACKEND === 'true' ? 2.8 : 5
+    if (file.size > max * 1024 * 1024) { setError('Choose an image up to ' + max + ' MB.'); setImageBase64(null); e.target.value = ''; return }
     const reader = new FileReader()
     reader.onloadend = () => {
       setImageBase64(reader.result)

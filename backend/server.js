@@ -5,7 +5,7 @@ const { URL } = require('url');
 const crypto = require('crypto');
 const sharp = require('sharp');
 
-const { readDb, writeDb, withRequestDb } = require('./db');
+const { readDb, writeDb, withRequestDb, persistUploads, postgres } = require('./db');
 const { paginate, sendBuffer } = require('./performance');
 const { publicJobs } = require('./public-cache');
 const { hashPassword, verifyPassword, issueToken, tokenRecord } = require('./security');
@@ -94,27 +94,32 @@ async function saveImage(data) {
   if ((!png && !jpeg && !webp) || bytes.length > 5 * 1024 * 1024) return null;
   const id = generateId();
   const variants = [['sm', 320], ['md', 640], ['lg', 1280]];
-  await fs.mkdir(uploadDir, { recursive: true });
+  if (!postgres.enabled) await fs.mkdir(uploadDir, { recursive: true });
   const created = [];
+  const files = [];
+  let storing = false;
   try {
     const input = sharp(bytes, { limitInputPixels: 40_000_000, failOn: 'error' });
     const metadata = await input.metadata();
     // Preserve animated uploads rather than silently dropping frames.
     if (metadata.pages > 1) {
       const filename = id + '.webp';
-      await sharp(bytes, { animated: true, limitInputPixels: 40_000_000, failOn: 'error' }).resize({ width: 1280, withoutEnlargement: true }).webp({ quality: 82 }).toFile(path.join(uploadDir, filename));
+      const content = await sharp(bytes, { animated: true, limitInputPixels: 40_000_000, failOn: 'error' }).resize({ width: 1280, withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+      if (postgres.enabled) { storing = true; await persistUploads([{ name: filename, content }]); }
+      else await fs.writeFile(path.join(uploadDir, filename), content);
       return '/uploads/' + filename;
     }
     for (const [name, size] of variants) {
-      const target = path.join(uploadDir, id + '-' + name + '.webp');
-      created.push(target);
-      await input.clone().rotate().resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 82 }).toFile(target);
+      const filename = id + '-' + name + '.webp';
+      const content = await input.clone().rotate().resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+      if (postgres.enabled) files.push({ name: filename, content });
+      else { const target = path.join(uploadDir, filename); created.push(target); await fs.writeFile(target, content); }
     }
+    if (postgres.enabled) { storing = true; await persistUploads(files); }
     return '/uploads/' + id + '-lg.webp';
   } catch (error) {
     await Promise.allSettled(created.map(file => fs.unlink(file)));
-    if (error.code) throw error;
+    if (error.code || storing) throw error;
     return null;
   }
 }
@@ -173,7 +178,8 @@ async function handleRequest(req, res, pathname) {
       if (!resolved.startsWith(uploadDir + path.sep)) {
         throw new Error('Invalid path');
       }
-      const content = await fs.readFile(resolved);
+      const content = postgres.enabled ? await postgres.loadUpload(relPath) : await fs.readFile(resolved);
+      if (!content) throw new Error('Upload not found');
       const contentType = {
         '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
       }[path.extname(resolved).toLowerCase()] || 'application/octet-stream';
@@ -186,7 +192,7 @@ async function handleRequest(req, res, pathname) {
   }
 
   function getBody() {
-    return req.body || {};
+    return req.gogigBody || {};
   }
   if (await orders.handleOrderRequest(pathname, req, res, { authenticate, readDb, writeDb, sendJson, getBody }) !== false) return;
 
@@ -2368,7 +2374,7 @@ async function handleRequest(req, res, pathname) {
 
 // Serialize data access in one process. Network uploads and live streams stay outside this queue.
 let pending = Promise.resolve();
-const server = http.createServer({ requestTimeout: 30000 }, async (req, res) => {
+async function requestHandler(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
@@ -2376,8 +2382,26 @@ const server = http.createServer({ requestTimeout: 30000 }, async (req, res) => 
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
 
   try {
+    // Preview-only for testing until production/legal launch is approved.
+    if (process.env.VERCEL && (!postgres.enabled || process.env.GOGIG_TEST_DEPLOYMENT !== '1' || process.env.VERCEL_ENV !== 'preview')) {
+      return sendJson(res, 503, { error: 'Marketplace test backend is not configured' });
+    }
     const pathname = new URL(req.url, 'http://localhost').pathname;
+    if (pathname === '/api/health' && req.method === 'GET') {
+      try {
+        await readDb();
+        return sendJson(res, 200, { status: 'ok', storage: postgres.enabled ? 'postgresql' : 'local-json' });
+      } catch { return sendJson(res, 503, { status: 'unavailable' }); }
+    }
     if (pathname === '/api/events' && req.method === 'GET') {
+      // Authenticated revision polling works across stateless instances.
+      if (postgres.enabled) {
+        const revision = await postgres.eventRevision(req.headers.authorization);
+        if (revision === null) return sendJson(res, 401, { error: 'Unauthorised' });
+        const since = new URL(req.url, 'http://localhost').searchParams.get('since');
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', 'X-GoGig-Revision': String(revision), 'X-GoGig-Refresh-Mode': 'polling' });
+        return res.end(since === String(revision) ? ': unchanged\n\n' : 'data: refresh\n\n');
+      }
       const db = await readDb();
       const token = tokenRecord(db, req.headers.authorization);
       const user = token && db.users.find((entry) => entry.id === token.userId && !entry.banned);
@@ -2388,9 +2412,12 @@ const server = http.createServer({ requestTimeout: 30000 }, async (req, res) => 
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
       let length = 0;
       const chunks = [];
-      for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+      // Vercel Node runtime may supply a pre-parsed body. Stripe needs raw bytes.
+      const supplied = pathname === '/api/payments/stripe/webhook' ? undefined : req.body;
+      const source = supplied != null ? [Buffer.isBuffer(supplied) ? supplied : Buffer.from(typeof supplied === 'string' ? supplied : JSON.stringify(supplied))] : req;
+      for await (const chunk of source) {
         length += chunk.length;
-        if (length > 8 * 1024 * 1024) {
+        if (length > (process.env.VERCEL ? 4 * 1024 * 1024 : 8 * 1024 * 1024)) {
           res.setHeader('Connection', 'close');
           return sendJson(res, 413, { error: 'Request is too large' });
         }
@@ -2399,14 +2426,18 @@ const server = http.createServer({ requestTimeout: 30000 }, async (req, res) => 
       req.rawBody = Buffer.concat(chunks);
       if (length && pathname !== '/api/payments/stripe/webhook') {
         try {
-          req.body = JSON.parse(req.rawBody.toString('utf8'));
-          if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) throw new Error();
+          req.gogigBody = JSON.parse(req.rawBody.toString('utf8'));
+          if (!req.gogigBody || typeof req.gogigBody !== 'object' || Array.isArray(req.gogigBody)) throw new Error();
         } catch {
           return sendJson(res, 400, { error: 'Expected a JSON object' });
         }
       }
     }
-    const job = pending.then(() => withRequestDb(() => handleRequest(req, res, pathname)));
+    // These legacy GET routes may mark receipts or repair old message data.
+    const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(req.method) || (req.method === 'GET' && /^\/api\/(jobs|dm)\/[^/]+\/messages$/.test(pathname));
+    const execute = () => withRequestDb(() => handleRequest(req, res, pathname), { mutation });
+    if (postgres.enabled) return await execute();
+    const job = pending.then(execute);
     pending = job.catch(() => {});
     await job;
   } catch (error) {
@@ -2414,8 +2445,11 @@ const server = http.createServer({ requestTimeout: 30000 }, async (req, res) => 
     if (!res.headersSent && !res.destroyed) sendJson(res, 500, { error: 'Request could not be completed' });
     else if (!res.writableEnded) res.end();
   }
-});
+}
 
+module.exports = requestHandler;
+if (require.main === module) {
+const server = http.createServer({ requestTimeout: 30000 }, requestHandler);
 const port = Number(process.env.PORT || 5000);
 readDb().then(() => {
   server.listen(port, process.env.HOST || '127.0.0.1', () => {
@@ -2425,3 +2459,5 @@ readDb().then(() => {
   console.error('GoGig could not read its database:', error.message);
   process.exitCode = 1;
 });
+
+}

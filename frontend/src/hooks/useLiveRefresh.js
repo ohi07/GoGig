@@ -10,6 +10,8 @@ export default function useLiveRefresh(enabled, refresh) {
     let stopped = false
     let refreshing = false
     let pending = false
+    let revision = null
+    let polling = false
 
     async function load() {
       if (refreshing) {
@@ -29,12 +31,14 @@ export default function useLiveRefresh(enabled, refresh) {
 
     async function connect() {
       try {
-        const response = await fetch('/api/events', {
+        const response = await fetch('/api/events' + (revision === null ? '' : '?since=' + encodeURIComponent(revision)), {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
         })
         if (response.status === 401) return
         if (!response.ok || !response.body) throw new Error('Live events unavailable')
+        polling = response.headers.get('X-GoGig-Refresh-Mode') === 'polling'
+        if (polling) revision = response.headers.get('X-GoGig-Revision')
         const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
         let buffer = ''
         while (!stopped) {
@@ -48,7 +52,7 @@ export default function useLiveRefresh(enabled, refresh) {
       } catch {
         // A reconnect reloads the data after missed events.
       }
-      if (!stopped) timer = window.setTimeout(connect, 3000)
+      if (!stopped) timer = window.setTimeout(connect, polling ? (document.hidden ? 60000 : 15000) : 3000)
     }
 
     void load()

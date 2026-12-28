@@ -5,7 +5,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react'
 export const REVIEW_PREVIEW = import.meta.env.VITE_GOGIG_REVIEW_PREVIEW === 'true'
 export const defaultPolicy = Object.freeze({
   version: 'draft-2026-12-28-1', status: 'draft', entityName: '', jurisdiction: '',
-  address: '', registrationNumber: '', supportEmail: '', privacyEmail: '', paymentMode: 'demo'
+  address: '', registrationNumber: '', supportEmail: '', privacyEmail: '', paymentMode: 'demo', storageMode: 'local-json'
 })
 const SiteContext = createContext(defaultPolicy)
 export function SiteProvider({ children }) {

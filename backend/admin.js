@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { readDb, writeDb } = require('./db');
+const { readDb, writeDb, withRequestDb } = require('./db');
 const { hashPassword } = require('./security');
 
 async function main() {
@@ -24,7 +24,7 @@ async function main() {
   console.log('Administrator account is ready.');
 }
 
-main().catch((error) => {
+withRequestDb(main).catch((error) => {
   console.error(error.message);
   process.exitCode = 1;
 });

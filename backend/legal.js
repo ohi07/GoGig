@@ -15,6 +15,7 @@ function sitePolicy() {
   return {
     version: POLICY_VERSION, status: 'draft', entityName, jurisdiction, address,
     registrationNumber: text('GOGIG_REGISTRATION_NUMBER'),
+    storageMode: process.env.DATABASE_URL ? 'postgresql' : 'local-json',
     supportEmail, privacyEmail, paymentMode: process.env.PAYMENT_MODE || 'demo',
     requireAcknowledgment: process.env.GOGIG_REQUIRE_POLICY_ACK === '1',
   };
