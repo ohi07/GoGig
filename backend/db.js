@@ -49,4 +49,4 @@ async function writeDb(data) {
 // Only serialized API requests share a snapshot; no cross-request auth cache.
 function withRequestDb(callback) { return requestData.run({}, callback); }
 
-module.exports = { readDb, writeDb, withRequestDb };
+module.exports = { readDb, writeDb, withRequestDb, dbFile };

@@ -7,6 +7,7 @@ const sharp = require('sharp');
 
 const { readDb, writeDb, withRequestDb } = require('./db');
 const { paginate, sendBuffer } = require('./performance');
+const { publicJobs } = require('./public-cache');
 const { hashPassword, verifyPassword, issueToken, tokenRecord } = require('./security');
 const live = require('./live');
 const orders = require('./orders');
@@ -343,18 +344,15 @@ async function handleRequest(req, res, pathname) {
   }
 
   if (pathname === '/api/jobs' && req.method === 'GET') {
-    const user = await authenticate(req);
-    const db = await readDb();
     let jobs;
-    if (user && user.role === 'client') {
-      // Clients see their own jobs, regardless of flag
-      jobs = db.jobs.filter((j) => j.clientId === user.id);
-    } else if (user && user.role === 'admin') {
-      // Admins see all jobs
-      jobs = db.jobs;
+    if (!req.headers.authorization) {
+      jobs = await publicJobs(async () => (await readDb()).jobs.filter(j => j.status === 'open' && !j.flagged));
     } else {
-      // Freelancers and unauthenticated users see only open jobs that are not flagged
-      jobs = db.jobs.filter((j) => j.status === 'open' && !j.flagged);
+      const user = await authenticate(req);
+      const db = await readDb();
+      if (user && user.role === 'client') jobs = db.jobs.filter(j => j.clientId === user.id);
+      else if (user && user.role === 'admin') jobs = db.jobs;
+      else jobs = db.jobs.filter(j => j.status === 'open' && !j.flagged);
     }
     const params = new URL(req.url, 'http://localhost').searchParams;
     const query = (params.get('q') || '').trim().toLowerCase();
