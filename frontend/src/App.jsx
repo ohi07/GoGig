@@ -6,7 +6,7 @@ import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import Legal from './pages/Legal'
 import ReviewPreview from './pages/ReviewPreview'
-import { REVIEW_PREVIEW, SiteProvider } from './config/site'
+import { PUBLIC_SHOWCASE, REVIEW_PREVIEW, SiteProvider } from './config/site'
 import { Link } from 'react-router-dom'
 
 const Login = lazy(() => import('./pages/Login'))
@@ -30,7 +30,7 @@ export default function App(){
     <SiteProvider>
     <div className='min-h-screen flex flex-col'>
       <a className='skip-link' href='#main-content'>Skip to main content</a>
-      {REVIEW_PREVIEW ? <header className='header-glass'><div className='container py-4 flex flex-wrap gap-5 items-center'><Link className='text-2xl font-bold' to='/'>GoGig</Link><span>Read-only legal review preview</span></div></header> : <Navbar />}
+      {REVIEW_PREVIEW ? <header className='header-glass'><div className='container py-4 flex flex-wrap gap-5 items-center'><Link className='text-2xl font-bold' to='/'>GoGig</Link><span>{PUBLIC_SHOWCASE ? 'Public project showcase' : 'Read-only legal review preview'}</span>{PUBLIC_SHOWCASE && <nav aria-label="Main navigation" className="flex flex-wrap gap-4"><Link className="underline" to="/explore">Explore examples</Link><Link className="underline" to="/contact">About</Link></nav>}</div></header> : <Navbar />}
       <main id='main-content' tabIndex={-1} className='flex-grow container py-8'>
         <Suspense fallback={<Skeleton label='Loading page' />}>
         <Routes>

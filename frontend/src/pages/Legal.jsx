@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { REVIEW_PREVIEW, useSite } from '../config/site'
+import { PUBLIC_SHOWCASE, REVIEW_PREVIEW, useSite } from '../config/site'
 
 export const legalLinks = [
   ['/privacy-policy', 'Privacy Policy'], ['/terms-and-conditions', 'Terms & Conditions'],
@@ -28,6 +28,7 @@ function Section({ title, children }) {
 function Privacy() {
   const site = useSite()
   return <>
+    {PUBLIC_SHOWCASE && <Section title='This public showcase'><p>This read-only site shows fictional project examples. It has no registration, account, checkout, uploads or messaging, and the search filter runs in your browser only. No application database is connected. The hosting provider may process network and request metadata; its actual retention and applicable disclosures still require operator review.</p><p>The information below describes the separate test application and proposed future service, not information collected through this showcase.</p></Section>}
     <Section title='Information the marketplace processes'>
       <ul className='list-disc pl-6 space-y-1'>
         <li>Account name, email, selected role, a salted password hash and session-token hashes for authentication and account administration.</li>

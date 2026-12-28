@@ -3,6 +3,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react'
 // Vercel build configuration intentionally limits the hosted review surface.
 // Normal self-hosted GoGig keeps all existing routes and API functions.
 export const REVIEW_PREVIEW = import.meta.env.VITE_GOGIG_REVIEW_PREVIEW === 'true'
+export const PUBLIC_SHOWCASE = REVIEW_PREVIEW && import.meta.env.VITE_GOGIG_PUBLIC_SHOWCASE === 'true'
 export const defaultPolicy = Object.freeze({
   version: 'draft-2026-12-28-1', status: 'draft', entityName: '', jurisdiction: '',
   address: '', registrationNumber: '', supportEmail: '', privacyEmail: '', paymentMode: 'demo', storageMode: 'local-json'

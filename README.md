@@ -66,3 +66,7 @@ The Vercel configuration in `frontend/vercel.json` deploys a **read-only legal-r
 ## Optional persistent PostgreSQL backend
 
 See [PostgreSQL migration and protected Vercel test setup](docs/postgres-backend.md). The existing local JSON mode still works. With a server-side DATABASE_URL, the application stores data and image variants in PostgreSQL and uses authenticated cross-instance refresh polling. The root Vercel configuration targets a protected test deployment; the original frontend-only Vercel configuration remains the legal review preview.
+
+### Public project showcase
+
+The root Vercel build now selects a read-only public project showcase for Production and a connected test marketplace for Preview. Fictional sample briefs are labeled and filtered locally; public forms, signup and real payments are disabled. The restricted database credential belongs only in protected Preview. This is a non-commercial demonstration, not a launch of the commercial marketplace. See the [release notes](docs/postgres-backend.md#public-showcase-and-protected-preview-separation).
