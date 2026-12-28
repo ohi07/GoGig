@@ -26,6 +26,7 @@ export default function Explore() {
   const [loading, setLoading] = useState(true)
   const [content, setContent] = useState('')
   const [imageBase64, setImageBase64] = useState(null)
+  const [imageAlt, setImageAlt] = useState('')
   const [error, setError] = useState('')
   const [userMap, setUserMap] = useState({})
 
@@ -190,12 +191,13 @@ export default function Explore() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ content: content.trim(), imageBase64 }),
+        body: JSON.stringify({ content: content.trim(), imageBase64, imageAlt }),
       })
       const data = await res.json()
       if (res.ok) {
         setContent('')
         setImageBase64(null)
+        setImageAlt('')
         // Prepend new post
         setPosts((prev) => [data, ...prev])
         // Add author to map
@@ -224,17 +226,18 @@ export default function Explore() {
         <div className='card p-4'>
           <h2 className='text-lg font-semibold mb-2'>Create a Post</h2>
           <form onSubmit={handlePostSubmit} className='space-y-3'>
-            <textarea
+            <label className='form-label'>Post content
+<textarea
               className='w-full border px-3 py-2 rounded'
               placeholder="What's on your mind?"
               value={content}
               onChange={(e) => setContent(e.target.value)}
               rows={3}
             ></textarea>
+</label>
             <div>
-              <label className='block mb-1 text-sm font-medium'>Image (optional)</label>
-              <input
-                type='file'
+              <label htmlFor='post-image' className='block mb-1 text-sm font-medium'>Image (optional)</label>
+              <input id='post-image' type='file'
                 accept='image/png,image/jpeg,image/webp'
                 onChange={(e) => {
                   const file = e.target.files[0]
@@ -257,7 +260,9 @@ export default function Explore() {
                 />
               )}
             </div>
-            <button type='submit' className='btn-indigo'>Post</button>
+            {imageBase64 && <label className='form-label'>Image description (optional, for screen readers)<input className='w-full' maxLength={240} value={imageAlt} onChange={e=>setImageAlt(e.target.value)} /></label>}
+            <p className='text-sm'>Posts and images may be public. Share only content you have permission to publish.</p>
+            <button type='submit' className='btn-indigo'>Publish post</button>
           </form>
         </div>
       )}
@@ -303,7 +308,7 @@ export default function Explore() {
                       return (
                         <ResponsiveImage
                           src={src}
-                          alt='avatar'
+                          alt=''
                           className='w-8 h-8 rounded-full object-cover' width={32} height={32} thumbnail
                         />
                       )
@@ -330,7 +335,7 @@ export default function Explore() {
                 {imageSrc && (
                   <ResponsiveImage
                     src={imageSrc}
-                    alt='post visual'
+                    alt={post.imageAlt || 'Image shared with this post'}
                     className='mt-2 w-full h-64 object-cover rounded' width={640} height={256}
                   />
                 )}
@@ -342,7 +347,7 @@ export default function Explore() {
                       onClick={() => togglePostReaction(post.id)}
                       disabled={reactionPending[post.id]} aria-pressed={Boolean(post.reactions?.[user.id])} aria-label='Toggle heart reaction'
                       className='flex items-center gap-1 text-sm'
-                      style={{ color: post.reactions && post.reactions[user?.id] ? 'red' : 'var(--primary)' }}
+                      style={{ color: post.reactions && post.reactions[user?.id] ? 'var(--danger)' : 'var(--primary)' }}
                     >
                       ❤️
                       {post.reactions && Object.keys(post.reactions).length > 0 && (

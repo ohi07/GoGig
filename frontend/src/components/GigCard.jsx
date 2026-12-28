@@ -69,7 +69,7 @@ export default function GigCard({ gig }) {
           className='text-sm hover:underline'
           style={{ color: 'var(--primary)' }}
         >
-          View
+          View job <span className='sr-only'>{gig.title}</span>
         </Link>
       </div>
     </div>

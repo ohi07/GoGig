@@ -172,7 +172,7 @@ export default function Dashboard() {
                   <p className='text-sm mt-1' style={{ color: 'var(--text)' }}>
                     From: {p.freelancer?.name || p.freelancerId}
                   </p>
-                  <p className='text-sm' style={{ color: p.status === 'accepted' ? 'green' : p.status === 'rejected' ? 'red' : 'var(--text)' }}>
+                  <p className='text-sm' style={{ color: p.status === 'accepted' ? 'var(--success)' : p.status === 'rejected' ? 'var(--danger)' : 'var(--text)' }}>
                     Status: {p.status}
                   </p>
                   <p className='text-sm' style={{ color: 'var(--primary)' }}>
@@ -195,10 +195,10 @@ export default function Dashboard() {
                 <p className='text-sm mt-1' style={{ color: 'var(--primary)' }}>
                   Your bid: {formatCurrency(p.currency, p.amount)}
                 </p>
-                <p className='text-sm' style={{ color: p.status === 'accepted' ? 'green' : p.status === 'rejected' ? 'red' : 'var(--text)' }}>
+                <p className='text-sm' style={{ color: p.status === 'accepted' ? 'var(--success)' : p.status === 'rejected' ? 'var(--danger)' : 'var(--text)' }}>
                   Status: {p.status}
                   {!p.notified && p.status !== 'pending' && (
-                    <span className='ml-2 text-xs' style={{ color: p.status === 'accepted' ? 'green' : 'red' }}>(new)</span>
+                    <span className='ml-2 text-xs' style={{ color: p.status === 'accepted' ? 'var(--success)' : 'var(--danger)' }}>(new)</span>
                   )}
                 </p>
                 {/* Chat link for accepted proposals */}

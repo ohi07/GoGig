@@ -1,12 +1,17 @@
-﻿import React from 'react'
+import React from 'react'
+import { Link } from 'react-router-dom'
+import { legalLinks } from '../pages/Legal'
+import { useSite } from '../config/site'
 export default function Footer(){
-  // Use theme variables for footer background and text.  Show builder credit.
-  const year = new Date().getFullYear()
-  return (
-    <footer className='border-t mt-8' style={{ backgroundColor: 'var(--card-bg)', color: 'var(--text)' }}>
-      <div className='container py-6 text-center text-sm'>
-        © {year} GoGig — Built by <span style={{ color: 'var(--primary)', fontWeight: 'bold' }}>ohi07</span>
-      </div>
-    </footer>
-  )
+  const site = useSite()
+  return <footer className='border-t mt-8' style={{ backgroundColor: 'var(--card-bg)', color: 'var(--text)' }}>
+    <div className='container py-6 space-y-3 text-sm'>
+      <nav aria-label='Legal and business information' className='flex flex-wrap gap-x-5 gap-y-3'>
+        {legalLinks.map(([path,label]) => <Link key={path} className='underline' to={path}>{label}</Link>)}
+      </nav>
+      <p>GoGig · {site.entityName || 'Legal operator pending confirmation'} · Prototype / test mode</p>
+      {site.supportEmail && <p>Support: <a className='underline' href={'mailto:' + site.supportEmail}>{site.supportEmail}</a></p>}
+      <p>Policies are drafts pending operator and legal review.</p>
+    </div>
+  </footer>
 }

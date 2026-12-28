@@ -4,6 +4,10 @@ import { Routes, Route } from 'react-router-dom'
 import Home from './pages/Home'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
+import Legal from './pages/Legal'
+import ReviewPreview from './pages/ReviewPreview'
+import { REVIEW_PREVIEW, SiteProvider } from './config/site'
+import { Link } from 'react-router-dom'
 
 const Login = lazy(() => import('./pages/Login'))
 const Signup = lazy(() => import('./pages/Signup'))
@@ -23,11 +27,19 @@ const Orders = lazy(() => import('./pages/Orders'))
 
 export default function App(){
   return (
+    <SiteProvider>
     <div className='min-h-screen flex flex-col'>
-      <Navbar />
-      <main className='flex-grow container py-8'>
+      <a className='skip-link' href='#main-content'>Skip to main content</a>
+      {REVIEW_PREVIEW ? <header className='header-glass'><div className='container py-4 flex flex-wrap gap-5 items-center'><Link className='text-2xl font-bold' to='/'>GoGig</Link><span>Read-only legal review preview</span></div></header> : <Navbar />}
+      <main id='main-content' tabIndex={-1} className='flex-grow container py-8'>
         <Suspense fallback={<Skeleton label='Loading page' />}>
         <Routes>
+          <Route path='/privacy-policy' element={<Legal kind='privacy' />} />
+          <Route path='/terms-and-conditions' element={<Legal kind='terms' />} />
+          <Route path='/cookie-policy' element={<Legal kind='cookies' />} />
+          <Route path='/refund-policy' element={<Legal kind='refunds' />} />
+          <Route path='/contact' element={<Legal kind='contact' />} />
+          {REVIEW_PREVIEW ? <Route path='*' element={<ReviewPreview />} /> : <>
           <Route path='/' element={<Home />} />
           <Route path='/login' element={<Login />} />
           <Route path='/signup' element={<Signup />} />
@@ -51,10 +63,12 @@ export default function App(){
           <Route path='/orders/:id' element={<Orders />} />
         <Route path='/tickets' element={<Tickets />} />
         <Route path='/tickets/:id' element={<Tickets />} />
+        </>}
         </Routes>
         </Suspense>
       </main>
       <Footer />
     </div>
+    </SiteProvider>
   )
 }

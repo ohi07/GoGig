@@ -16,5 +16,5 @@ export default function Rating({ value = 0 }) {
     );
   });
 
-  return <div className="flex items-center gap-1">{stars}</div>;
+  return <div className="flex items-center gap-1" role="img" aria-label={value + " out of 5 stars"}>{stars}</div>;
 }

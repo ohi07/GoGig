@@ -9,7 +9,7 @@ const ThemeContext = createContext({})
 
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(() => {
-    return localStorage.getItem('theme') || 'light'
+    try { const saved = localStorage.getItem('theme'); return ['light', 'dark', 'night'].includes(saved) ? saved : 'light' } catch { return 'light' }
   })
 
   useEffect(() => {
@@ -17,10 +17,11 @@ export function ThemeProvider({ children }) {
     const root = document.documentElement
     root.classList.remove('light', 'dark', 'night')
     root.classList.add(theme)
-    localStorage.setItem('theme', theme)
   }, [theme])
 
   function setTheme(newTheme) {
+    if (!['light', 'dark', 'night'].includes(newTheme)) return
+    try { localStorage.setItem('theme', newTheme) } catch {}
     setThemeState(newTheme)
   }
 

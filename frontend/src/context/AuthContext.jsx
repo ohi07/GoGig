@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
+import { REVIEW_PREVIEW } from '../config/site'
 
 // A simple authentication context that stores the current logged‑in user and
 // exposes helpers to register, log in and log out.  It persists the
@@ -20,6 +21,7 @@ export function AuthProvider({ children }) {
   // localStorage.  If there is no token then loading finishes quickly.
   useEffect(() => {
     async function load() {
+      if (REVIEW_PREVIEW) { setLoading(false); return }
       const token = localStorage.getItem('token')
       if (!token) {
         setLoading(false)
@@ -51,7 +53,7 @@ export function AuthProvider({ children }) {
   // role ('client', 'freelancer' or 'admin').  On success stores the
   // token and user and returns null.  On failure returns an error
   // message.
-  async function register({ name, email, password, role, age, skills, education, company, about }) {
+  async function register({ name, email, password, role, age, skills, education, company, about, policyAcknowledgment }) {
     try {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
@@ -65,7 +67,8 @@ export function AuthProvider({ children }) {
           skills,
           education,
           company,
-          about
+          about,
+          policyAcknowledgment
         })
       })
       const data = await res.json()
