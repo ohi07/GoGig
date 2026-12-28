@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
@@ -29,6 +29,7 @@ before(async () => {
   const jobs = Array.from({ length: 125 }, (_, i) => ({ id: 'seed-' + i, title: 'Design ' + i, description: 'A sample project '.repeat(10), status: 'open', flagged: false, clientId: 'seed-owner' }));
   jobs.push({ id: 'hidden', title: 'Private', status: 'flagged', flagged: true });
   await fs.writeFile(path.join(directory, 'db.json'), JSON.stringify({ jobs }));
+  execFileSync(process.execPath,[path.join(__dirname,'../admin.js')],{env:{...process.env,DATABASE_URL:'',GOGIG_DB_FILE:path.join(directory,'db.json'),ADMIN_EMAIL:'qa-admin@example.test',ADMIN_PASSWORD:'fixture-password-123'},stdio:'ignore'});
   server = spawn(process.execPath, [path.join(__dirname, '../server.js')], { env: { ...process.env, DATABASE_URL: '', VERCEL: '', VERCEL_ENV: '', GOGIG_REQUIRE_POLICY_ACK: '0', PORT: String(port), HOST: '127.0.0.1', GOGIG_DB_FILE: path.join(directory, 'db.json'), GOGIG_UPLOAD_DIR: path.join(directory, 'uploads'), PAYMENT_MODE: 'demo', REDIS_URL: 'redis://127.0.0.1:1' }, stdio: 'ignore' });
   for (let i=0; i<100; i++) {
     try { if ((await fetch(origin + '/api/jobs?limit=1')).ok) break; } catch {}
@@ -190,4 +191,24 @@ test('service gigs: seller ownership, private requests, accepted orders, and sup
   assert.equal((await api('/api/staff/services',buyer)).response.status,403);
   assert.equal((await api('/api/tickets',buyer,'POST',{subject:'Service question',message:'Fictional support',category:'service'})).data.category,'service');
   assert.equal((await api('/api/tickets',buyer,'POST',{subject:'bad',message:'bad',category:'invalid'})).response.status,400);
+});
+
+test('staff separation: admin assignment, moderator queue and service moderation', async () => {
+  const admin=(await api('/api/auth/login',null,'POST',{email:'qa-admin@example.test',password:'fixture-password-123'})).data;
+  assert.equal(admin.user.role,'admin');
+  assert.equal((await api('/api/admin/analytics',outsider)).response.status,403);
+  assert.equal((await api('/api/staff/services',outsider)).response.status,403);
+  assert.equal((await api('/api/admin/users/'+outsider.user.id+'/moderator',admin,'PUT')).response.status,200);
+  assert.equal((await api('/api/admin/analytics',outsider)).response.status,403);
+  const list=await api('/api/staff/services',outsider);
+  assert.equal(list.response.status,200);
+  const id=list.data[0].id;
+  assert.equal((await api('/api/staff/services/'+id+'/moderation',buyer,'PUT',{flagged:true})).response.status,403);
+  assert.equal((await api('/api/staff/services/'+id+'/moderation',outsider,'PUT',{flagged:true})).response.status,200);
+  assert.equal((await api('/api/services')).data.length,0);
+  assert.equal((await api('/api/tickets',outsider)).data.length,2);
+  assert.equal((await api('/api/staff/services/'+id+'/moderation',admin,'PUT',{flagged:false})).response.status,200);
+  assert.equal((await api('/api/services')).data.length,1);
+  assert.equal((await api('/api/admin/users/'+outsider.user.id+'/moderator',admin,'PUT')).response.status,200);
+  assert.equal((await api('/api/staff/services',outsider)).response.status,403);
 });
