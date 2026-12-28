@@ -1,72 +1,112 @@
-# GoGig
+<div align="center">
+  <img src="frontend/src/assets/logo.png" alt="GoGig logo" width="104" height="104">
+  <h1>GoGig</h1>
+  <p><strong>Find work. Hire talent. Build connections.</strong></p>
+  <p>A freelance marketplace and professional community for independent talent and clients.</p>
+  <p>
+    <a href="https://gogig-marketplace.vercel.app/">Explore GoGig</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#getting-started">Getting started</a> ·
+    <a href="#contributing">Contributing</a>
+  </p>
+</div>
 
-GoGig is a freelance marketplace built from the v7 project archive. Clients post jobs and accept bids from freelancers. An accepted bid creates an order. Buyers can record a demo payment or use Stripe test checkout, freelancers submit delivery notes, and clients approve delivery. Support tickets have private threads, staff replies, notifications, and closure.
+## Overview
 
-The rebuilt app also retains profiles, uploaded images, reviews, the community feed, direct messages, and moderation. Job chat, direct messages, and support updates use authenticated server-sent events. Administrators can review platform activity and test payment volume.
+GoGig brings freelance services, project-based hiring, and professional networking into one platform. Freelancers can showcase their skills and publish services, clients can discover talent and post projects, and both can communicate and manage their work through a shared marketplace.
 
-## Run locally
+[**Try the public alpha**](https://gogig-marketplace.vercel.app/) — a non-commercial test environment with fictional accounts and simulated payments.
 
-Use Node.js 24 LTS or Node.js 22.12+ with npm. Run these commands from the extracted project folder.
+## Features
 
-```sh
-npm ci --prefix frontend
+| Marketplace | Community & operations |
+| --- | --- |
+| Freelancer service listings and client requests | Professional profiles and community feed |
+| Job postings, proposals and offer acceptance | Posts, comments, reactions and direct messaging |
+| Orders, delivery tracking and completion | Inbox and notifications |
+| Simulated checkout and receipts | Categorized support tickets |
+| Search, filtering and paginated listings | Dedicated admin and moderator workspaces |
+
+The application also includes responsive layouts, light and dark themes, role-based access control, hashed passwords, optimized image uploads, and policy and privacy disclosures.
+
+## Technology
+
+| Layer | Stack |
+| --- | --- |
+| Frontend | React, Vite, React Router, Tailwind CSS |
+| Backend | Node.js, REST API |
+| Database | PostgreSQL (Neon); local JSON storage for development |
+| Performance | Optional Redis caching, responsive WebP images, Brotli / gzip compression |
+| Deployment | Vercel |
+
+## Getting started
+
+**Requirements:** Node.js 24 (recommended) or Node.js 22.12+ and npm.
+
+```bash
+git clone https://github.com/ohi07/GoGig.git
+cd GoGig
 npm ci --prefix backend
+npm ci --prefix frontend
 npm run build --prefix frontend
 npm start --prefix backend
 ```
 
-Open http://localhost:5000. You can register as a client or freelancer. For development, start the backend as above and run `npm run dev --prefix frontend` in a second terminal, then open http://localhost:5173. For a custom backend port set `PORT` on the backend and `GOGIG_API_PORT` on the frontend dev server.
+Open [http://localhost:5000](http://localhost:5000).
 
-## Try an order and a ticket
+For frontend development with hot reload, run the backend and then start Vite in a separate terminal:
 
-1. Register a client and freelancer, using separate browser profiles if you want both sessions open.
-2. As the client, post a job. As the freelancer, find it in Explore and submit a bid.
-3. As the client, accept the proposal and open **Orders**. If the proposal price is to be discussed, set the amount after agreeing on it in order chat. Choose **Record demo payment**.
-4. As the freelancer, send an order message and submit delivery. As the client, approve the delivery and print the receipt from the order.
-5. Open **Support** or select **Get support** from the order. Submit a ticket and use a staff account to reply. The customer or a staff member can close the thread.
-
-## Set up an administrator
-
-Stop the server first. Copy `backend/.env.example` to `backend/.env`, then set `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD` of 12–128 characters. Run:
-
-```sh
-npm run admin:setup --prefix backend
+```bash
+npm run dev --prefix frontend
 ```
 
-Remove the administrator password from the environment file after setup. Start the server and sign in with the new account. Go to **Admin** for the metrics and moderation controls, or **Support** for the ticket queue. The first administrator created using the command is the system operator. Running the command for an existing administrator email resets its password and revokes its sessions.
+Open [http://localhost:5173](http://localhost:5173).
 
-## Stripe test checkout
+### Configuration
 
-Demo mode runs without Stripe credentials. For Stripe test checkout:
+Copy `backend/.env.example` to `backend/.env` to customize your local configuration. Demo mode and local storage work without external credentials.
 
-1. Set `PAYMENT_MODE=stripe-test`, `PUBLIC_ORIGIN=http://localhost:5000`, and your `STRIPE_SECRET_KEY` in `backend/.env`.
-2. Forward test events with Stripe CLI using `stripe listen --forward-to localhost:5000/api/payments/stripe/webhook`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET` and restart GoGig.
-3. Use a USD or EUR bid and choose **Open Stripe test checkout**. GoGig records payment after receiving a matching signed Stripe event.
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | API server port (default: 5000) |
+| `PAYMENT_MODE` | `demo` by default; optional local Stripe test checkout |
+| `DATABASE_URL` | Optional PostgreSQL connection |
+| `REDIS_URL` | Optional public-listing cache |
 
-Demo mode supports BDT, USD, and EUR. Stripe mode supports USD and EUR. Both modes are for testing. Stripe Connect seller payouts, live charges, and automatic refunds are outside this build.
+For PostgreSQL initialization, deployment settings, and staff account setup, see the [deployment guide](docs/public-test-marketplace.md) and [database documentation](docs/postgres-backend.md). Keep credentials in environment variables and never commit them.
 
-## Existing v7 data
+### Tests
 
-The rebuilt project starts with fresh data. To reuse your own v7 data, work from a backup and set `GOGIG_DB_FILE` and `GOGIG_UPLOAD_DIR` to copies of your JSON database and uploaded images. Rotate any previously bundled administrator password with the setup command before starting the server. All users sign in again. Older password hashes are upgraded upon successful sign-in. Previously assigned jobs retain their original completion flow. New orders are created when new proposals are accepted.
+```bash
+npm test --prefix backend
+npm run build --prefix frontend
+```
 
-The app stores data in a local JSON file and is designed to run as a single Node.js process. The React production build is served by the API process on the same origin. Use the backend on a private machine or development environment, and back up both the database and uploads if you need their contents.
+See [performance and UI verification](docs/performance-ui-audit.md) for responsive and accessibility checks, and the [compliance review](docs/compliance-audit.md) for launch requirements.
 
-Workspace photograph by Domenico Loia on Unsplash.
+## Roadmap
 
-## Performance and UI/UX audit
+- [x] Freelance service catalog and project hiring
+- [x] Private service requests, proposals, orders, and delivery
+- [x] Professional profiles, social feed, messaging, and support
+- [x] Staff administration and moderation
+- [x] Persistent PostgreSQL-backed public alpha
+- [ ] Professional connections and following
+- [ ] Service packages, portfolios, and richer discovery
+- [ ] End-to-end hosted workflow tests and scalability improvements
+- [ ] Commercial payment, refund, and dispute workflows after legal and operational review
 
-See [the audit, API compatibility notes, deployment guidance, and verification matrix](docs/performance-ui-audit.md).
+## Contributing
 
-## Legal, privacy and accessibility review
+Contributions are welcome. Explore [open issues](https://github.com/ohi07/GoGig/issues), report reproducible bugs, or propose improvements with a pull request.
 
-See the [compliance audit and launch gates](docs/compliance-audit.md). The five policy/contact routes are **drafts**, with operator details configured through `backend/.env.example`. No final legal policy or commercial payment support is claimed.
+1. Fork the repository and create a focused feature or fix branch.
+2. Make your changes, following the existing API and interface conventions.
+3. Run the backend tests and frontend build.
+4. Open a pull request explaining the change, with screenshots for UI updates.
 
-The Vercel configuration in `frontend/vercel.json` deploys a **read-only legal-review preview**, not the live marketplace. The regular local frontend build and Node backend retain the existing marketplace. A durable database, object storage, realtime architecture, legal approvals and appropriate hosting plan are prerequisites for a commercial deployment.
+Please do not include personal information, passwords, API keys, or database credentials in issues or pull requests. For security vulnerabilities, use a private reporting channel if available.
 
-## Optional persistent PostgreSQL backend
+---
 
-See [PostgreSQL migration and protected Vercel test setup](docs/postgres-backend.md). The existing local JSON mode still works. With a server-side DATABASE_URL, the application stores data and image variants in PostgreSQL and uses authenticated cross-instance refresh polling. The root Vercel configuration targets a protected test deployment; the original frontend-only Vercel configuration remains the legal review preview.
-
-### Public project showcase
-
-The root Vercel build now selects a read-only public project showcase for Production and a connected test marketplace for Preview. Fictional sample briefs are labeled and filtered locally; public forms, signup and real payments are disabled. The restricted database credential belongs only in protected Preview. This is a non-commercial demonstration, not a launch of the commercial marketplace. See the [release notes](docs/postgres-backend.md#public-showcase-and-protected-preview-separation).
+**Release status:** Public alpha. GoGig is under active development; real-money transactions are not enabled, and commercial launch remains subject to operational and legal review.
