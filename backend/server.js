@@ -3,6 +3,7 @@ const fs = require('fs').promises;
 const path = require('path');
 const { URL } = require('url');
 const crypto = require('crypto');
+const sharp = require('sharp');
 
 const { readDb, writeDb, withRequestDb } = require('./db');
 const { paginate, sendBuffer } = require('./performance');
@@ -89,10 +90,31 @@ async function saveImage(data) {
   const jpeg = type === 'jpeg' && bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'));
   const webp = type === 'webp' && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
   if ((!png && !jpeg && !webp) || bytes.length > 5 * 1024 * 1024) return null;
-  const filename = generateId() + '.' + type;
+  const id = generateId();
+  const variants = [['sm', 320], ['md', 640], ['lg', 1280]];
   await fs.mkdir(uploadDir, { recursive: true });
-  await fs.writeFile(path.join(uploadDir, filename), bytes);
-  return '/uploads/' + filename;
+  const created = [];
+  try {
+    const input = sharp(bytes, { limitInputPixels: 40_000_000, failOn: 'error' });
+    const metadata = await input.metadata();
+    // Preserve animated uploads rather than silently dropping frames.
+    if (metadata.pages > 1) {
+      const filename = id + '.' + type;
+      await fs.writeFile(path.join(uploadDir, filename), bytes);
+      return '/uploads/' + filename;
+    }
+    for (const [name, size] of variants) {
+      const target = path.join(uploadDir, id + '-' + name + '.webp');
+      created.push(target);
+      await input.clone().rotate().resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 82 }).toFile(target);
+    }
+    return '/uploads/' + id + '-lg.webp';
+  } catch (error) {
+    await Promise.allSettled(created.map(file => fs.unlink(file)));
+    if (error.code) throw error;
+    return null;
+  }
 }
 
 function projectProfile(target, currentUser) {
@@ -151,7 +173,7 @@ async function handleRequest(req, res, pathname) {
       const contentType = {
         '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
       }[path.extname(resolved).toLowerCase()] || 'application/octet-stream';
-      res.writeHead(200, { 'Content-Type': contentType });
+      res.writeHead(200, { 'Content-Type': contentType, ...(/^[a-z0-9]+-[a-f0-9]+-(sm|md|lg)\.webp$/.test(relPath) ? { 'Cache-Control': 'public, max-age=31536000, immutable' } : {}) });
       res.end(content);
       return;
     } catch (err) {
