@@ -68,7 +68,7 @@ export default function Home() {
         </div>
         {state === 'loading' && <Skeleton label='Loading open jobs' count={6} grid />}
         {state === 'error' && <p role='alert'>Open jobs are temporarily unavailable.</p>}
-        {state === 'ready' && gigs.length === 0 && <p className='card'>No jobs are open yet. <Link className='underline' to={canPost ? '/gigs/create' : '/jobs'}>{canPost ? 'Post a job' : 'Explore the community'}</Link></p>}
+        {state === 'ready' && gigs.length === 0 && <p className='card'>No jobs are open yet. <Link className='underline' to={canPost ? '/gigs/create' : '/community'}>{canPost ? 'Post a job' : 'Explore the community'}</Link></p>}
         <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
           {gigs.map(gig => <GigCard key={gig.id} gig={gig} />)}
         </div>
