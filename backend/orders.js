@@ -3,6 +3,7 @@ const { publish } = require('./live');
 
 const mode = process.env.PAYMENT_MODE || 'demo';
 const supportedModes = ['demo', 'stripe-test'];
+if (process.env.VERCEL && mode !== 'demo') throw new Error('Hosted GoGig testing supports demo payments only');
 if (!supportedModes.includes(mode)) throw new Error('PAYMENT_MODE must be demo or stripe-test');
 
 let stripe;

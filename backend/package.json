@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "admin:setup": "node --env-file-if-exists=.env admin.js",
-    "test": "node --test"
+    "test": "node --test",
+    "db:migrate": "node --env-file-if-exists=.env migrate.js",
+    "db:import": "node --env-file-if-exists=.env import-json.js"
   },
   "keywords": [
     "gogig",
@@ -15,6 +17,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "pg": "^8.23.1",
     "redis": "^6.4.0",
     "sharp": "^0.35.6",
     "stripe": "^23.2.0"

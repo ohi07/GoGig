@@ -3,7 +3,7 @@
 // prior generations, including writes from the offline admin command.
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
-const { dbFile } = require('./db');
+const { dbFile, postgres } = require('./db');
 const { createClient } = require('redis');
 const TTL = 30;
 const namespace = crypto.createHash('sha256').update((process.env.GOGIG_CACHE_NAMESPACE || '') + ':' + dbFile).digest('hex').slice(0, 24);
@@ -36,6 +36,8 @@ async function withTimeout(promise) {
 }
 
 async function publicJobs(load) {
+  // Local file generations are not a safe cache key for remote writes.
+  if (postgres.enabled) return load();
   const cache = readyClient();
   if (!cache) return load();
   let key;
