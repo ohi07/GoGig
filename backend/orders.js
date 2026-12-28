@@ -36,12 +36,12 @@ function createOrder(job, proposal) {
   };
 }
 
-function projectOrder(order, user, db) {
+function projectOrder(order, user, db, usersById = new Map(db.users.map(person => [person.id, person]))) {
   const { checkoutSessionId, ...details } = order;
   return {
     ...details,
-    clientName: db.users.find((person) => person.id === order.clientId)?.name,
-    freelancerName: db.users.find((person) => person.id === order.freelancerId)?.name,
+    clientName: usersById.get(order.clientId)?.name,
+    freelancerName: usersById.get(order.freelancerId)?.name,
     canPay: user.id === order.clientId && order.paymentStatus === 'unpaid'
       && (mode !== 'stripe-test' || ['USD', 'EUR'].includes(order.currency)),
     paymentMode: mode,
@@ -112,7 +112,8 @@ async function handleOrderRequest(pathname, req, res, helpers) {
   const [, orderId, action] = match;
   const canView = (order) => user.role === 'admin' || [order.clientId, order.freelancerId].includes(user.id);
   if (!orderId && req.method === 'GET') {
-    return sendJson(res, 200, db.orders.filter(canView).slice().reverse().map((order) => projectOrder(order, user, db)));
+    const usersById = new Map(db.users.map(person => [person.id, person]));
+    return sendJson(res, 200, db.orders.filter(canView).slice().reverse().map((order) => projectOrder(order, user, db, usersById)));
   }
   const order = db.orders.find((item) => item.id === orderId && canView(item));
   if (!order) return sendJson(res, 404, { error: 'Order not found' });

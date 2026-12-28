@@ -1,5 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { AsyncLocalStorage } = require('node:async_hooks');
+const requestData = new AsyncLocalStorage();
 
 const dbFile = process.env.GOGIG_DB_FILE
   ? path.resolve(process.env.GOGIG_DB_FILE)
@@ -10,6 +12,8 @@ const collections = [
 ];
 
 async function readDb() {
+  const scope = requestData.getStore();
+  if (scope?.data) return scope.data;
   let data;
   try {
     data = JSON.parse(await fs.readFile(dbFile, 'utf8'));
@@ -31,6 +35,7 @@ async function readDb() {
     user.warned ??= false;
     user.warnReason ??= null;
   }
+  if (scope) scope.data = data;
   return data;
 }
 
@@ -41,4 +46,7 @@ async function writeDb(data) {
   await fs.rename(temporary, dbFile);
 }
 
-module.exports = { readDb, writeDb };
+// Only serialized API requests share a snapshot; no cross-request auth cache.
+function withRequestDb(callback) { return requestData.run({}, callback); }
+
+module.exports = { readDb, writeDb, withRequestDb };
