@@ -1,3 +1,6 @@
+import Skeleton from '../components/Skeleton'
+import { fetchList } from '../utils/paging'
+import { fetchProfiles } from '../utils/paging'
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -22,7 +25,7 @@ export default function Dashboard() {
       try {
         const token = localStorage.getItem('token')
         // Fetch jobs created by the user (if client) or open jobs (if freelancer) from /api/jobs
-        const resJobs = await fetch('/api/jobs', {
+        const resJobs = await fetchList('/api/jobs', {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         })
         const dataJobs = await resJobs.json()
@@ -34,21 +37,7 @@ export default function Dashboard() {
             dataJobs.forEach((job) => {
               if (job.assignedFreelancerId) ids.push(job.assignedFreelancerId)
             })
-            const uniqueIds = Array.from(new Set(ids))
-            const newMap = {}
-            for (const uid of uniqueIds) {
-              try {
-                const resUser = await fetch(`/api/users/${uid}`, {
-                  headers: token ? { Authorization: `Bearer ${token}` } : {},
-                })
-                const userData = await resUser.json()
-                if (resUser.ok) {
-                  newMap[uid] = userData
-                }
-              } catch (err) {
-                // ignore
-              }
-            }
+            const newMap = await fetchProfiles(ids, token).catch(() => ({}))
             setUserMap((prev) => ({ ...prev, ...newMap }))
           }
         } else {
@@ -56,7 +45,7 @@ export default function Dashboard() {
         }
         // If freelancer, fetch proposals belonging to them using new /api/proposals endpoint
         if (user && user.role === 'freelancer') {
-          const resProps = await fetch('/api/proposals', {
+          const resProps = await fetchList('/api/proposals', {
             headers: token ? { Authorization: `Bearer ${token}` } : {}
           })
           const propsData = await resProps.json()
@@ -84,7 +73,7 @@ export default function Dashboard() {
         // If client, fetch proposals submitted to their jobs for logging
         if (user && user.role === 'client') {
           try {
-            const resProps = await fetch('/api/proposals', {
+            const resProps = await fetchList('/api/proposals', {
               headers: token ? { Authorization: `Bearer ${token}` } : {}
             })
             const propsData = await resProps.json()
@@ -123,19 +112,19 @@ export default function Dashboard() {
 
   return (
     <div className='space-y-8'>
-      <div className='flex items-center justify-between gap-3'>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
         <h2 className='text-2xl font-semibold'>Dashboard</h2>
         <Link className='btn-indigo' to='/orders'>View orders</Link>
       </div>
-      {loading && <p>Loading...</p>}
+      {loading && <Skeleton label='Loading dashboard' />}
       {!loading && user.role === 'client' && (
         <div className='space-y-8'>
           <div>
             <h3 className='text-xl font-semibold mb-2' style={{ color: 'var(--primary)' }}>Your Jobs</h3>
-            {jobs.length === 0 && <p className='text-gray-600'>You haven't posted any jobs yet.</p>}
+            {jobs.length === 0 && <p className='text-gray-600'>You haven't posted any jobs yet. <Link className='underline' to='/gigs/create'>Post a job</Link></p>}
             <ul className='space-y-3'>
               {jobs.map((job) => (
-                <li key={job.id} className='p-4 border rounded flex items-start justify-between'>
+                <li key={job.id} className='p-4 border rounded flex flex-wrap items-start justify-between'>
                   <div>
                     <Link to={`/gigs/${job.id}`} className='font-semibold hover:underline nav-link'>{job.title}</Link>
                     <p className='text-sm' style={{ color: 'var(--text)' }}>Status: {job.status}</p>
@@ -175,7 +164,7 @@ export default function Dashboard() {
           {/* Proposals received section */}
           <div>
             <h3 className='text-xl font-semibold mb-2' style={{ color: 'var(--primary)' }}>Proposals Received</h3>
-            {receivedProposals.length === 0 && <p className='text-gray-600'>No proposals on your jobs yet.</p>}
+            {receivedProposals.length === 0 && <p className='text-gray-600'>No proposals on your jobs yet. Review your job listings above.</p>}
             <ul className='space-y-3'>
               {receivedProposals.map((p) => (
                 <li key={p.id} className='p-4 border rounded'>
@@ -198,7 +187,7 @@ export default function Dashboard() {
       {!loading && user.role === 'freelancer' && (
         <div>
           <h3 className='text-xl font-semibold mb-2' style={{ color: 'var(--primary)' }}>Your Proposals</h3>
-          {myProposals.length === 0 && <p className='text-gray-600'>You haven't submitted any proposals yet.</p>}
+          {myProposals.length === 0 && <p className='text-gray-600'>You haven't submitted any proposals yet. <Link className='underline' to='/explore'>Find jobs</Link></p>}
           <ul className='space-y-3'>
             {myProposals.map((p) => (
               <li key={p.id} className='p-4 border rounded'>

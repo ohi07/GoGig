@@ -1,3 +1,5 @@
+import Skeleton from '../components/Skeleton'
+import { fetchList } from '../utils/paging'
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -23,7 +25,7 @@ export default function Notifications() {
       setError('')
       try {
         const token = localStorage.getItem('token')
-        const res = await fetch('/api/notifications', {
+        const res = await fetchList('/api/notifications', {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         })
         const data = await res.json()
@@ -49,7 +51,7 @@ export default function Notifications() {
     return <p>You need to be logged in to view notifications.</p>
   }
   if (loading) {
-    return <p>Loading notifications…</p>
+    return <Skeleton label='Loading notifications' />
   }
   if (error) {
     return <p className='text-red-500'>{error}</p>
@@ -86,12 +88,12 @@ export default function Notifications() {
   return (
     <div className='max-w-3xl mx-auto space-y-6'>
       <h2 className='text-3xl font-bold mb-4'>Notifications</h2>
-      {notifications.length === 0 && <p>No notifications.</p>}
+      {notifications.length === 0 && <p>No notifications. <Link className='underline' to='/dashboard'>Go to dashboard</Link></p>}
       <ul className='space-y-4'>
         {notifications.map((n) => (
           <li
             key={n.id}
-            className='p-3 border rounded flex items-center justify-between cursor-pointer hover:bg-opacity-50 hover:bg-gray-700 transition'
+            className='p-3 border rounded flex flex-wrap items-center justify-between cursor-pointer hover:bg-opacity-50 hover:bg-gray-700 transition'
             onClick={() => handleNavigate(n)}
           >
             <div>

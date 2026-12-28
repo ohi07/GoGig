@@ -210,3 +210,38 @@ html.night .bg-gray-300 {
   .home-hero-image { position: relative; width: 100%; height: clamp(9rem, 42vw, 14rem); }
   .header-glass nav { font-size: .875rem; }
 }
+
+/* Stable image boxes, long user content, and narrow viewport controls. */
+main, main .card, main li, main section { min-width: 0; overflow-wrap: anywhere; }
+main input, main select, main textarea, main button { max-width: 100%; }
+main input[type=file] { width: 100%; }
+main picture { display: contents; }
+.site-header-inner { min-height: 72px; }
+.site-nav { min-width: 0; }
+.unread-badge { min-width: 1rem; text-align: center; }
+.skeleton-card { display: flex; align-items: center; gap: 1rem; min-height: 8.5rem; }
+.skeleton-avatar, .skeleton-line {
+  background: color-mix(in srgb, var(--text) 12%, var(--card-bg));
+  border-radius: .35rem;
+  animation: skeleton-pulse 1.4s ease-in-out infinite alternate;
+}
+.skeleton-avatar { flex: 0 0 4rem; height: 4rem; }
+.skeleton-line { height: .75rem; }
+@keyframes skeleton-pulse { to { opacity: .55; } }
+.card, .btn-indigo, .nav-link { transition-duration: 160ms; }
+@media (max-width: 1023px) {
+  .site-header-inner { flex-direction: column; align-items: stretch; }
+  .site-nav { justify-content: flex-start; }
+}
+@media (max-width: 480px) {
+  .home-hero h1 { font-size: clamp(2.5rem, 10vw, 3.05rem); }
+  .home-hero-content { padding: 1.25rem; }
+  .home-search { flex-wrap: wrap; }
+  .home-search input { flex-basis: 100%; }
+  .home-search button { width: 100%; }
+  .header-glass { position: relative; }
+  .site-nav { gap: .55rem .8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

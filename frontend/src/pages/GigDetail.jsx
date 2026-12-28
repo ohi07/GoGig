@@ -1,3 +1,7 @@
+import ResponsiveImage from '../components/ResponsiveImage'
+import Skeleton from '../components/Skeleton'
+import { fetchList } from '../utils/paging'
+import { fetchProfiles } from '../utils/paging'
 import React, { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -50,27 +54,13 @@ export default function GigDetail() {
         ;(data.proposals || []).forEach((p) => {
           if (p.freelancerId) idsToFetch.push(p.freelancerId)
         })
-        const uniqueIds = Array.from(new Set(idsToFetch))
-        const token2 = localStorage.getItem('token')
-        const newMap = {}
-        for (const uid of uniqueIds) {
-          try {
-            const resUser = await fetch(`/api/users/${uid}`, {
-              headers: token2 ? { Authorization: `Bearer ${token2}` } : {}
-            })
-            const userData = await resUser.json()
-            if (resUser.ok) {
-              newMap[uid] = userData
-            }
-          } catch (err) {
-            // ignore
-          }
-        }
+        const token2 = token
+        const newMap = await fetchProfiles(idsToFetch, token2).catch(() => ({}))
         setUserMap((prev) => ({ ...prev, ...newMap }))
         // If the job is completed, load reviews
         if (data.status === 'completed') {
           try {
-            const revRes = await fetch(`/api/jobs/${id}/reviews`, {
+            const revRes = await fetchList(`/api/jobs/${id}/reviews`, {
               headers: token2 ? { Authorization: `Bearer ${token2}` } : {},
             })
             const revData = await revRes.json()
@@ -218,7 +208,7 @@ export default function GigDetail() {
   }
 
   if (loading) {
-    return <p>Loading...</p>
+    return <Skeleton label='Loading gigdetail' />
   }
   if (!job) {
     return <p>{message || 'Job not found'}</p>
@@ -237,7 +227,7 @@ export default function GigDetail() {
       <div className='card'>
         <h2 className='text-2xl font-semibold mb-2'>{job.title}</h2>
         {job.image && (
-          <img src={job.image} alt='Job visual' className='w-full h-64 object-cover rounded mb-3' />
+          <ResponsiveImage src={job.image} alt='Job visual' className='w-full h-64 object-cover rounded mb-3' />
         )}
         <p className='text-gray-700 mb-2'>{job.description}</p>
         {/* Display client name */}

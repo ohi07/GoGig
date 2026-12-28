@@ -1,3 +1,6 @@
+import ResponsiveImage from '../components/ResponsiveImage'
+import Skeleton from '../components/Skeleton'
+import { fetchList } from '../utils/paging'
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -21,7 +24,7 @@ export default function Inbox() {
       setError('')
       try {
         const token = localStorage.getItem('token')
-        const res = await fetch('/api/dm/conversations', {
+        const res = await fetchList('/api/dm/conversations', {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         })
         const data = await res.json()
@@ -47,7 +50,7 @@ export default function Inbox() {
     return <p>You need to be logged in to view your inbox.</p>
   }
   if (loading) {
-    return <p>Loading inbox…</p>
+    return <Skeleton label='Loading inbox' />
   }
   if (error) {
     return <p className='text-red-500'>{error}</p>
@@ -56,7 +59,7 @@ export default function Inbox() {
   return (
     <div className='max-w-3xl mx-auto space-y-6'>
       <h2 className='text-3xl font-bold mb-4'>Inbox</h2>
-      {conversations.length === 0 && <p>No conversations yet.</p>}
+      {conversations.length === 0 && <p>No conversations yet. <Link className='underline' to='/explore'>Explore the community</Link></p>}
       <ul className='space-y-4'>
         {conversations.map((convo) => {
           const last = convo.lastMessage || {}
@@ -72,7 +75,7 @@ export default function Inbox() {
                     const backend = origin
                     src = backend + src
                   }
-                  return <img src={src} alt='avatar' className='w-10 h-10 rounded-full object-cover' />
+                  return <ResponsiveImage src={src} alt='avatar' className='w-10 h-10 rounded-full object-cover' width={40} height={40} thumbnail />
                 })()}
                 <div className='flex-1'>
                   <p className='font-semibold' style={{ color: 'var(--text)' }}>{convo.otherName}</p>

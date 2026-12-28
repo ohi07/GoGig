@@ -1,3 +1,5 @@
+import { fetchList } from '../utils/paging'
+import Skeleton from '../components/Skeleton'
 import React, { useCallback, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -16,7 +18,7 @@ export default function Orders() {
 
   const refresh = useCallback(async (signal) => {
     try {
-      const result = await orderRequest(id ? `/api/orders/${id}` : '/api/orders', { signal })
+      const result = id ? await orderRequest(`/api/orders/${id}`, { signal }) : await (await fetchList('/api/orders', { signal, headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } })).json()
       if (signal?.aborted) return
       if (id) setOrder(result)
       else setOrders(result)
@@ -52,14 +54,14 @@ export default function Orders() {
     void submit(action, Object.fromEntries(new FormData(event.currentTarget)))
   }
 
-  if (loading || (user && !loaded)) return <p>Loading orders…</p>
+  if (loading || (user && !loaded)) return <Skeleton label='Loading orders' />
   if (!user) return <p><Link className='font-semibold underline' to='/login'>Log in</Link> to view your orders.</p>
   if (!id) {
     return (
       <div className='max-w-4xl mx-auto space-y-5'>
         <h1 className='text-3xl font-semibold'>Orders</h1>
         {error && <p role='alert' className='text-red-600'>{error}</p>}
-        {orders.length === 0 && <p className='card'>Orders appear here after a client accepts a proposal.</p>}
+        {orders.length === 0 && <p className='card'>Orders appear here after a client accepts a proposal. <Link className='underline' to='/dashboard'>View your activity</Link></p>}
         <ul className='space-y-3'>
           {orders.map((item) => (
             <li key={item.id}>

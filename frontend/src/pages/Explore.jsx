@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import GigCard from '../components/GigCard'
+import Skeleton from '../components/Skeleton'
+import ResponsiveImage from '../components/ResponsiveImage'
+import { fetchPage, fetchProfiles } from '../utils/paging'
 
 /**
  * Explore page.  Shows a feed of gig posts (similar to short social
@@ -26,77 +29,108 @@ export default function Explore() {
   const [error, setError] = useState('')
   const [userMap, setUserMap] = useState({})
 
-  useEffect(() => {
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  const [jobsLoading, setJobsLoading] = useState(true)
+  const [jobsError, setJobsError] = useState('')
+  const [jobCursor, setJobCursor] = useState(null)
+  const [postCursor, setPostCursor] = useState(null)
+  const [morePosts, setMorePosts] = useState(false)
+  const [moreJobs, setMoreJobs] = useState(false)
+  const searchRequest = useRef(null)
+  const reactionLocks = useRef(new Set())
+  const [reactionPending, setReactionPending] = useState({})
+  const [reactionError, setReactionError] = useState('')
+  const token = localStorage.getItem('token')
+  const headers = token ? { Authorization: 'Bearer ' + token } : {}
 
-  async function load() {
+  useEffect(() => {
+    const controller = new AbortController()
     setLoading(true)
+    setPosts([])
     setError('')
-    try {
-      // Fetch open jobs for explore (no token to get open unflagged)
-      const jobsRes = await fetch('/api/jobs')
-      const jobsData = await jobsRes.json()
-      if (jobsRes.ok) {
-        setGigs(jobsData)
-      } else {
-        setGigs([])
-      }
-      // Fetch posts
-      const token = localStorage.getItem('token')
-      const postsRes = await fetch('/api/posts', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+    setPostCursor(null)
+    fetchPage('/api/posts', { headers, signal: controller.signal })
+      .then(async ({ items, next }) => {
+        const profiles = await fetchProfiles(items.map(post => post.userId), token, controller.signal)
+        if (controller.signal.aborted) return
+        setUserMap(profiles)
+        setPosts(items)
+        setPostCursor(next)
       })
-      const postsData = await postsRes.json()
-      if (postsRes.ok) {
-        setPosts(postsData)
-        // Build user map for post authors
-        const ids = postsData.map((p) => p.userId)
-        const uniqueIds = Array.from(new Set(ids))
-        const newMap = {}
-        for (const uid of uniqueIds) {
-          try {
-            const resUser = await fetch(`/api/users/${uid}`, {
-              headers: token ? { Authorization: `Bearer ${token}` } : {},
-            })
-            const dataUser = await resUser.json()
-            if (resUser.ok) {
-              newMap[uid] = dataUser
-            }
-          } catch (err) {
-            // ignore
-          }
-        }
-        setUserMap((prev) => ({ ...prev, ...newMap }))
-      } else {
-        setPosts([])
-      }
-    } catch (err) {
-      setGigs([])
-      setPosts([])
-      setError('Failed to load data')
-    }
-    setLoading(false)
+      .catch(() => { if (!controller.signal.aborted) setError('Failed to load posts. Refresh to retry.') })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [token])
+
+  async function loadJobs(cursor, controller) {
+    const { items, next } = await fetchPage('/api/jobs?q=' + encodeURIComponent(query), { signal: controller.signal }, { cursor })
+    if (controller.signal.aborted) return
+    setGigs(previous => cursor ? [...previous, ...items.filter(item => !previous.some(job => job.id === item.id))] : items)
+    setJobCursor(next)
   }
 
-  // Toggle heart reaction on a post
-  async function togglePostReaction(postId) {
-    const token = localStorage.getItem('token');
-    if (!token) return;
+  useEffect(() => {
+    const controller = new AbortController()
+    searchRequest.current?.abort()
+    searchRequest.current = controller
+    setJobsLoading(true)
+    setMoreJobs(false)
+    setJobCursor(null)
+    setJobsError('')
+    const timer = setTimeout(() => {
+      loadJobs(null, controller)
+        .catch(() => { if (!controller.signal.aborted) setJobsError('Unable to load jobs. Try changing your search.') })
+        .finally(() => { if (!controller.signal.aborted) setJobsLoading(false) })
+    }, 300)
+    return () => { clearTimeout(timer); controller.abort(); searchRequest.current?.abort() }
+  }, [query])
+
+  async function loadMoreJobs() {
+    if (!jobCursor || moreJobs) return
+    const controller = new AbortController()
+    searchRequest.current = controller
+    setMoreJobs(true)
+    try { await loadJobs(jobCursor, controller) }
+    catch { if (!controller.signal.aborted) setJobsError('Unable to load more jobs. Refresh to retry.') }
+    finally { if (!controller.signal.aborted) setMoreJobs(false) }
+  }
+
+  async function loadMorePosts() {
+    if (!postCursor || morePosts) return
+    setMorePosts(true)
     try {
-      const res = await fetch(`/api/posts/${postId}/react`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setPosts((prev) =>
-          prev.map((p) => (p.id === postId ? { ...p, reactions: data.reactions } : p))
-        );
-      }
-    } catch (err) {
-      // ignore
+      const { items, next } = await fetchPage('/api/posts', { headers }, { cursor: postCursor })
+      const profiles = await fetchProfiles(items.map(post => post.userId), token)
+      setUserMap(previous => ({ ...previous, ...profiles }))
+      setPosts(previous => [...previous, ...items.filter(item => !previous.some(post => post.id === item.id))])
+      setPostCursor(next)
+    } catch { setError('Unable to load more posts. Refresh to retry.') }
+    finally { setMorePosts(false) }
+  }
+
+  // One in-flight toggle per post; restore only the changed post on failure.
+  async function togglePostReaction(postId) {
+    const post = posts.find(item => item.id === postId)
+    if (!token || !user || !post || reactionLocks.current.has(postId)) return
+    reactionLocks.current.add(postId)
+    setReactionPending(previous => ({ ...previous, [postId]: true }))
+    setReactionError('')
+    const before = post.reactions || {}
+    const optimistic = { ...before }
+    if (optimistic[user.id]) delete optimistic[user.id]
+    else optimistic[user.id] = true
+    const update = reactions => setPosts(previous => previous.map(item => item.id === postId ? { ...item, reactions } : item))
+    update(optimistic)
+    try {
+      const res = await fetch('/api/posts/' + postId + '/react', { method: 'POST', headers })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Unable to react')
+      update(data.reactions)
+    } catch {
+      update(before)
+      setReactionError('Reaction could not be saved. Refresh before retrying.')
+    } finally {
+      reactionLocks.current.delete(postId)
+      setReactionPending(previous => ({ ...previous, [postId]: false }))
     }
   }
 
@@ -176,23 +210,13 @@ export default function Explore() {
     }
   }
 
-  // Filter gigs based on query
-  const filteredGigs = gigs.filter((gig) => {
-    if (!query) return true
-    const q = query.toLowerCase()
-    return (
-      gig.title.toLowerCase().includes(q) ||
-      gig.description.toLowerCase().includes(q)
-    )
-  })
-
   return (
     <div className='space-y-10'>
+      {error && <p role='alert' className='text-red-600'>{error}</p>}
       {/* Create Post section */}
       {user && (
         <div className='card p-4'>
           <h2 className='text-lg font-semibold mb-2'>Create a Post</h2>
-          {error && <p className='text-red-600 mb-2'>{error}</p>}
           <form onSubmit={handlePostSubmit} className='space-y-3'>
             <textarea
               className='w-full border px-3 py-2 rounded'
@@ -220,7 +244,7 @@ export default function Explore() {
                 }}
               />
               {imageBase64 && (
-                <img
+                <ResponsiveImage
                   src={imageBase64}
                   alt='Preview'
                   className='mt-2 w-24 h-24 object-cover rounded'
@@ -240,10 +264,11 @@ export default function Explore() {
         >
           Gig Posts
         </h2>
-        {loading && <p>Loading…</p>}
-        {!loading && posts.length === 0 && (
-          <p style={{ color: 'var(--text)' }}>No posts yet. Be the first to share!</p>
+        {loading && <Skeleton label='Loading posts' />}
+        {!loading && !error && posts.length === 0 && (
+          <p className='card'>No posts yet. {user ? 'Use the form above to share your first post.' : <Link className='underline' to='/login'>Sign in to share a post.</Link>}</p>
         )}
+        {reactionError && <p role='alert' className='text-red-600'>{reactionError}</p>}
         <div className='flex flex-col space-y-4'>
           {posts.map((post) => {
             // Determine image URL
@@ -270,10 +295,10 @@ export default function Explore() {
                         src = backend + src
                       }
                       return (
-                        <img
+                        <ResponsiveImage
                           src={src}
                           alt='avatar'
-                          className='w-8 h-8 rounded-full object-cover'
+                          className='w-8 h-8 rounded-full object-cover' width={32} height={32} thumbnail
                         />
                       )
                     })()
@@ -297,18 +322,19 @@ export default function Explore() {
                 </div>
                 <p style={{ color: 'var(--text)' }}>{post.content}</p>
                 {imageSrc && (
-                  <img
+                  <ResponsiveImage
                     src={imageSrc}
                     alt='post visual'
-                    className='mt-2 w-full max-h-64 object-cover rounded'
+                    className='mt-2 w-full h-64 object-cover rounded' width={640} height={256}
                   />
                 )}
-                <div className='mt-2 text-sm flex items-center gap-4'>
+                <div className='mt-2 text-sm flex flex-wrap items-center gap-4'>
                   {/* Heart reaction button */}
                   {user && (
                     <button
                       type='button'
                       onClick={() => togglePostReaction(post.id)}
+                      disabled={reactionPending[post.id]} aria-pressed={Boolean(post.reactions?.[user.id])} aria-label='Toggle heart reaction'
                       className='flex items-center gap-1 text-sm'
                       style={{ color: post.reactions && post.reactions[user?.id] ? 'red' : 'var(--primary)' }}
                     >
@@ -349,32 +375,35 @@ export default function Explore() {
             )
           })}
         </div>
+        {postCursor && <button className='btn-indigo mt-4' disabled={morePosts} onClick={loadMorePosts}>{morePosts ? 'Loading…' : 'Load more posts'}</button>}
       </section>
 
       {/* Gigs feed */}
       <section>
-        <div className='flex items-center justify-between mb-4'>
+        <div className='flex flex-wrap items-center justify-between gap-3 mb-4'>
           <h2 className='text-2xl font-semibold' style={{ color: 'var(--primary)' }}>
             Jobs
           </h2>
           <input
             className='border px-3 py-2 rounded'
-            placeholder='Search jobs…'
+            placeholder='Search jobs…' aria-label='Search jobs' type='search'
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        {loading && <p>Loading…</p>}
-        {!loading && filteredGigs.length === 0 && (
-          <p style={{ color: 'var(--text)' }}>No jobs found.</p>
+        {jobsLoading && <Skeleton label='Loading jobs' />}
+        {jobsError && <p role='alert' className='text-red-600'>{jobsError}</p>}
+        {!jobsLoading && !jobsError && gigs.length === 0 && (
+          <p className='card'>No jobs found. {query ? <button onClick={() => setQuery('')} className='underline'>Clear search</button> : <Link to={user?.role === 'client' ? '/gigs/create' : '/signup'} className='underline'>Post a job</Link>}</p>
         )}
-        {!loading && (
-          <div className='flex flex-col space-y-4 max-h-[60vh] overflow-y-auto pr-2'>
-            {filteredGigs.map((g) => (
+        {!jobsLoading && (
+          <div className='flex flex-col space-y-4'>
+            {gigs.map((g) => (
               <GigCard key={g.id} gig={g} />
             ))}
           </div>
         )}
+        {jobCursor && <button className='btn-indigo mt-4' disabled={moreJobs} onClick={loadMoreJobs}>{moreJobs ? 'Loading…' : 'Load more jobs'}</button>}
       </section>
     </div>
   )

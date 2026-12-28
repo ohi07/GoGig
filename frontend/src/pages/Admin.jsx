@@ -1,3 +1,5 @@
+import Skeleton from '../components/Skeleton'
+import { fetchList } from '../utils/paging'
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -42,7 +44,7 @@ export default function Admin() {
         }
         // Fetch user list for admins and moderators
         if (user && (user.role === 'admin' || user.moderator)) {
-          const usersRes = await fetch('/api/admin/users', {
+          const usersRes = await fetchList('/api/admin/users', {
             headers: { Authorization: `Bearer ${token}` },
           })
           const usersData = await usersRes.json()
@@ -52,14 +54,14 @@ export default function Admin() {
         }
         // Only admins fetch full job lists and all proposals
         if (user && user.role === 'admin') {
-          const jobsRes = await fetch('/api/admin/jobs', {
+          const jobsRes = await fetchList('/api/admin/jobs', {
             headers: { Authorization: `Bearer ${token}` },
           })
           const jobsData = await jobsRes.json()
           if (jobsRes.ok) {
             setJobs(jobsData)
           }
-          const propsRes = await fetch('/api/admin/proposals', {
+          const propsRes = await fetchList('/api/admin/proposals', {
             headers: { Authorization: `Bearer ${token}` },
           })
           const propsData = await propsRes.json()
@@ -162,7 +164,7 @@ export default function Admin() {
       if (flaggedRes.ok) setFlagged(flaggedData)
       if (user && (user.role === 'admin' || user.moderator)) {
         // refresh users list for admins and moderators
-        const usersRes = await fetch('/api/admin/users', {
+        const usersRes = await fetchList('/api/admin/users', {
           headers: { Authorization: `Bearer ${token}` },
         })
         const usersData = await usersRes.json()
@@ -170,12 +172,12 @@ export default function Admin() {
       }
       if (user && user.role === 'admin') {
         // only admins refresh jobs and all proposals
-        const jobsRes = await fetch('/api/admin/jobs', {
+        const jobsRes = await fetchList('/api/admin/jobs', {
           headers: { Authorization: `Bearer ${token}` },
         })
         const jobsData = await jobsRes.json()
         if (jobsRes.ok) setJobs(jobsData)
-        const propsRes = await fetch('/api/admin/proposals', {
+        const propsRes = await fetchList('/api/admin/proposals', {
           headers: { Authorization: `Bearer ${token}` },
         })
         const propsData = await propsRes.json()
@@ -234,7 +236,7 @@ export default function Admin() {
     <div className='space-y-8'>
       <h2 className='text-2xl font-semibold'>Admin Dashboard</h2>
       {user?.role === 'admin' && <Analytics />}
-      {loading && <p>Loading...</p>}
+      {loading && <Skeleton label='Loading admin' />}
       {!loading && (
         <>
           {/* Flagged Jobs */}
@@ -332,7 +334,7 @@ export default function Admin() {
                   const canMod = user.role === 'admin'
                   const canMakeAdmin = user.sysop && u.id !== user.id
                   return (
-                    <li key={u.id} className='p-4 border rounded-lg flex items-center justify-between'>
+                    <li key={u.id} className='p-4 border rounded-lg flex flex-wrap items-center justify-between'>
                       <div>
                         <p className='font-semibold'>
                           <a

@@ -1,3 +1,5 @@
+import Skeleton from '../components/Skeleton'
+import { fetchList } from '../utils/paging'
 import React, { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -21,7 +23,7 @@ export default function Chat() {
   const loadMessages = useCallback(async (signal) => {
     try {
       const token = localStorage.getItem('token')
-      const res = await fetch(`/api/jobs/${jobId}/messages`, {
+      const res = await fetchList(`/api/jobs/${jobId}/messages`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         signal,
       })
@@ -96,7 +98,7 @@ export default function Chat() {
 
   if (!authLoading && !user) return <p>Log in to view job chat.</p>
   if (loading) {
-    return <p>Loading chat…</p>
+    return <Skeleton label='Loading chat' />
   }
   // Toggle reaction on a message
   async function handleReact(msgId) {
@@ -141,7 +143,7 @@ export default function Chat() {
         className='h-64 overflow-y-auto space-y-2 border rounded p-2'
         style={{ backgroundColor: 'var(--card-bg)' }}
       >
-        {messages.length === 0 && <p className='text-gray-500'>No messages yet.</p>}
+        {messages.length === 0 && <p className='text-gray-500'>No messages yet. Send the first message below.</p>}
         {messages.map((m) => {
           const isSender = user && m.senderId === user.id;
           const reactionCount = m.reactions ? Object.keys(m.reactions).length : 0;

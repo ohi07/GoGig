@@ -1,3 +1,5 @@
+import Skeleton from '../components/Skeleton'
+import { fetchList } from '../utils/paging'
 import React, { useEffect, useState } from 'react'
 import GigCard from '../components/GigCard'
 
@@ -17,7 +19,7 @@ export default function Gigs() {
       setLoading(true)
       try {
         const token = localStorage.getItem('token')
-        const res = await fetch('/api/jobs', {
+        const res = await fetchList('/api/jobs', {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         })
         const data = await res.json()
@@ -42,7 +44,7 @@ export default function Gigs() {
 
   return (
     <div>
-      <div className='flex items-center justify-between mb-6'>
+      <div className='flex flex-wrap items-center justify-between mb-6'>
         <h1
           className='text-2xl font-semibold'
           style={{ color: 'var(--text)' }}
@@ -58,13 +60,13 @@ export default function Gigs() {
           />
         </div>
       </div>
-      {loading && <p>Loading...</p>}
+      {loading && <Skeleton label='Loading gigs' />}
       {!loading && (
         <div className='flex flex-col space-y-4 max-h-[70vh] overflow-y-auto pr-2'>
           {filtered.map((g) => (
             <GigCard key={g.id} gig={g} />
           ))}
-          {filtered.length === 0 && <p className='text-gray-600'>No gigs found</p>}
+          {filtered.length === 0 && <p className='text-gray-600'>No gigs found. <button className='underline' onClick={() => setQuery('')}>Clear search</button></p>}
         </div>
       )}
     </div>

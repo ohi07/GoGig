@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import GigCard from '../components/GigCard'
+import Skeleton from '../components/Skeleton'
 import { useAuth } from '../context/AuthContext'
 
 const searches = ['Design', 'Development', 'Writing', 'Marketing']
@@ -15,13 +16,13 @@ export default function Home() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/jobs', { signal: controller.signal })
+    fetch('/api/jobs?limit=6&sort=newest', { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error('Jobs unavailable')
         return response.json()
       })
       .then(items => {
-        setGigs(items.slice().reverse().slice(0, 6))
+        setGigs(items)
         setState('ready')
       })
       .catch(() => {
@@ -51,7 +52,7 @@ export default function Home() {
             {(!user || canPost) && <Link className='home-text-link' to={canPost ? '/gigs/create' : '/signup'}>Post a job</Link>}
           </div>
         </div>
-        <img className='home-hero-image' src='/images/workspace.webp' alt='A freelance workspace with a laptop and a monitor' fetchPriority='high' />
+        <img className='home-hero-image' src='/images/workspace.webp' alt='A freelance workspace with a laptop and a monitor' fetchPriority='high' width={1100} height={734} srcSet='/images/workspace-sm.webp 480w, /images/workspace-md.webp 800w, /images/workspace.webp 1100w' sizes='(max-width: 700px) 100vw, 540px' />
       </section>
 
       <section aria-label='Popular searches' className='home-search-topics flex flex-wrap items-center gap-3'>
@@ -60,13 +61,13 @@ export default function Home() {
       </section>
 
       <section className='space-y-4'>
-        <div className='flex items-center justify-between gap-4'>
+        <div className='flex flex-wrap items-center justify-between gap-4'>
           <h2 className='text-2xl sm:text-3xl font-semibold'>Open jobs</h2>
           <Link className='home-text-link' to='/explore'>View all</Link>
         </div>
-        {state === 'loading' && <p>Loading open jobs…</p>}
+        {state === 'loading' && <Skeleton label='Loading open jobs' count={6} grid />}
         {state === 'error' && <p role='alert'>Open jobs are temporarily unavailable.</p>}
-        {state === 'ready' && gigs.length === 0 && <p className='card'>No jobs are open yet.</p>}
+        {state === 'ready' && gigs.length === 0 && <p className='card'>No jobs are open yet. <Link className='underline' to={canPost ? '/gigs/create' : '/explore'}>{canPost ? 'Post a job' : 'Explore the community'}</Link></p>}
         <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
           {gigs.map(gig => <GigCard key={gig.id} gig={gig} />)}
         </div>

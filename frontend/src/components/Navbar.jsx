@@ -2,7 +2,7 @@ import React from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
-import logo from '../assets/logo.png'
+import logo from '../assets/logo.webp'
 
 /**
  * Navigation bar.  Displays a logo on the left and a series of links on
@@ -96,12 +96,12 @@ export default function Navbar() {
 
   return (
     <header className='header-glass sticky top-0 z-50 shadow-sm'>
-      <div className='container flex items-center justify-between py-4'>
-        <Link to='/' className='flex items-center gap-3'>
-          <img src={logo} alt='GoGig logo' className='w-10 h-10 rounded' />
+      <div className='container site-header-inner flex items-center justify-between py-4 gap-3'>
+        <Link to='/' className='flex items-center gap-3 shrink-0'>
+          <img width={40} height={40} src={logo} alt='GoGig logo' className='w-10 h-10 rounded' />
           <span className='text-2xl font-semibold' style={{ color: 'var(--text)' }}>GoGig</span>
         </Link>
-        <nav aria-label='Main navigation' className='flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
+        <nav aria-label='Main navigation' className='site-nav flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
           <Link to='/explore' className='nav-link'>Explore</Link>
           {user && user.role === 'client' && (
             <Link to='/gigs/create' className='nav-link'>Post a Job</Link>
@@ -133,26 +133,26 @@ export default function Navbar() {
           {user && (
             <>
               {/* Inbox link shows unread DM count */}
-              <Link to='/inbox' className='nav-link relative'>
+              <Link to='/inbox' className='nav-link relative mr-3'>
                 Inbox
                 {dmCount > 0 && (
                   <span
-                    className='absolute -top-1 -right-3 text-xs rounded-full px-1'
+                    className='unread-badge absolute -top-1 -right-3 text-xs rounded-full px-1'
                     style={{ backgroundColor: 'red', color: '#fff' }}
                   >
-                    {dmCount}
+                    {dmCount > 99 ? '99+' : dmCount}
                   </span>
                 )}
               </Link>
               {/* Notifications link shows unread notification count */}
-              <Link to='/notifications' className='nav-link relative'>
+              <Link to='/notifications' className='nav-link relative mr-3'>
                 Notifications
                 {notifCount > 0 && (
                   <span
-                    className='absolute -top-1 -right-3 text-xs rounded-full px-1'
+                    className='unread-badge absolute -top-1 -right-3 text-xs rounded-full px-1'
                     style={{ backgroundColor: 'red', color: '#fff' }}
                   >
-                    {notifCount}
+                    {notifCount > 99 ? '99+' : notifCount}
                   </span>
                 )}
               </Link>
@@ -176,7 +176,7 @@ export default function Navbar() {
             onClick={cycleTheme}
             className='ml-2 px-3 py-1 rounded'
             style={{ backgroundColor: 'var(--card-bg)', color: 'var(--text)' }}
-            title={`Switch theme (current: ${theme})`}
+            aria-label={`Switch theme (current: ${theme})`} title={`Switch theme (current: ${theme})`}
           >
             {theme === 'light' && '☀'}
             {theme === 'dark' && '🌙'}

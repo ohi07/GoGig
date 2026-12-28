@@ -1,3 +1,6 @@
+import ResponsiveImage from '../components/ResponsiveImage'
+import Skeleton from '../components/Skeleton'
+import { fetchList } from '../utils/paging'
 import React, { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -77,7 +80,7 @@ export default function Profile() {
       if (!profile) return
       try {
         const token = localStorage.getItem('token')
-        const res = await fetch(`/api/users/${profile.id}/reviews`, {
+        const res = await fetchList(`/api/users/${profile.id}/reviews`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         })
         const data = await res.json()
@@ -133,7 +136,7 @@ export default function Profile() {
   }
 
   if (loading) {
-    return <p>Loading...</p>
+    return <Skeleton label='Loading profile' />
   }
   if (error) {
     return <p className='text-red-500'>{error}</p>
@@ -164,7 +167,7 @@ export default function Profile() {
                   src = backend + src;
                 }
                 return (
-                  <img
+                  <ResponsiveImage
                     src={src}
                     alt=''
                     className='w-24 h-24 rounded-full object-cover mb-2'
@@ -305,7 +308,7 @@ export default function Profile() {
                 }}
               />
               {avatarPreview && (
-                <img
+                <ResponsiveImage
                   src={avatarPreview}
                   alt='Avatar preview'
                   className='w-20 h-20 rounded-full object-cover mt-2'
