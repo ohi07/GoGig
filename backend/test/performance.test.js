@@ -157,3 +157,37 @@ test('policy inventory, separate explicit acknowledgment, minimization and priva
   assert.equal(page.headers.get('referrer-policy'),'no-referrer');
   assert.equal(page.headers.get('x-content-type-options'),'nosniff');
 });
+
+test('service gigs: seller ownership, private requests, accepted orders, and support categories', async () => {
+  seller=(await api('/api/auth/login',null,'POST',{email:'seller@example.test',password:'test-password-123'})).data;
+  const payload={title:'Test landing page service',description:'Fictional development project',category:'Development',amount:'50',currency:'USD'};
+  assert.equal((await api('/api/services',buyer,'POST',payload)).response.status,403);
+  const created=await api('/api/services',seller,'POST',payload);
+  assert.equal(created.response.status,201);
+  const id=created.data.id;
+  assert.equal((await api('/api/services?q=landing')).data[0].id,id);
+  assert.equal((await api('/api/services/'+id+'/status',buyer,'PUT',{status:'paused'})).response.status,403);
+  assert.equal((await api('/api/services/'+id+'/status',seller,'PUT',{status:'paused'})).response.status,200);
+  assert.equal((await api('/api/services')).data.length,0);
+  assert.equal((await api('/api/services?mine=1',seller)).data.length,1);
+  await api('/api/services/'+id+'/status',seller,'PUT',{status:'active'});
+  const request=await api('/api/services/'+id+'/requests',buyer,'POST',{message:'Private fictional instructions'});
+  assert.equal(request.response.status,201);
+  assert.equal((await api('/api/services/'+id+'/requests',buyer,'POST',{message:'Duplicate'})).response.status,409);
+  assert.equal((await api('/api/service-requests',outsider)).data.length,0);
+  assert.equal((await api('/api/service-requests/'+request.data.id,outsider)).response.status,404);
+  assert.equal((await api('/api/service-requests/'+request.data.id+'/accept',buyer,'PUT')).response.status,403);
+  const accepted=await api('/api/service-requests/'+request.data.id+'/accept',seller,'PUT');
+  assert.equal(accepted.response.status,200);
+  assert.equal(accepted.data.status,'accepted');
+  const orderId=accepted.data.orderId;
+  assert.equal((await api('/api/service-requests/'+request.data.id+'/accept',seller,'PUT')).response.status,409);
+  assert.equal((await api('/api/orders/'+orderId,buyer)).data.title,payload.title);
+  assert.equal((await api('/api/orders/'+orderId,outsider)).response.status,404);
+  assert.equal((await api('/api/jobs/'+orderId,outsider)).response.status,404);
+  assert.ok(!(await api('/api/jobs/'+orderId,buyer)).data.description.includes('Private fictional instructions'));
+  assert.equal((await api('/api/orders/'+orderId+'/checkout',buyer,'POST',{})).data.paymentStatus,'paid');
+  assert.equal((await api('/api/staff/services',buyer)).response.status,403);
+  assert.equal((await api('/api/tickets',buyer,'POST',{subject:'Service question',message:'Fictional support',category:'service'})).data.category,'service');
+  assert.equal((await api('/api/tickets',buyer,'POST',{subject:'bad',message:'bad',category:'invalid'})).response.status,400);
+});

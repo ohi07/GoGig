@@ -11,6 +11,7 @@ const { publicJobs } = require('./public-cache');
 const { hashPassword, verifyPassword, issueToken, tokenRecord } = require('./security');
 const live = require('./live');
 const orders = require('./orders');
+const { handleServices } = require('./services');
 const { sitePolicy, validateAcknowledgment } = require('./legal');
 
 // Generate a semi‑unique ID using the current time and random bytes
@@ -195,6 +196,7 @@ async function handleRequest(req, res, pathname) {
     return req.gogigBody || {};
   }
   if (await orders.handleOrderRequest(pathname, req, res, { authenticate, readDb, writeDb, sendJson, getBody }) !== false) return;
+  if (await handleServices(pathname, req, res, { authenticate, readDb, writeDb, sendJson, getBody, generateId, containsBannedWords }) !== false) return;
 
   if (pathname === '/api/auth/logout' && req.method === 'POST') {
     const db = await readDb();
@@ -239,6 +241,10 @@ async function handleRequest(req, res, pathname) {
       if (acknowledgment.error) return sendJson(res, 400, { error: acknowledgment.error });
       const normalizedEmail = email.trim().toLowerCase();
       const db = await readDb();
+      if (process.env.GOGIG_PUBLIC_TEST === '1') {
+        if (!normalizedEmail.endsWith('@example.test')) return sendJson(res, 400, { error: 'Use a fictional login address ending in @example.test.' });
+        if (db.users.length >= 100) return sendJson(res, 409, { error: 'Public test account limit reached.' });
+      }
       if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
         return sendJson(res, 400, { error: 'Email already registered' });
       }
@@ -446,6 +452,7 @@ async function handleRequest(req, res, pathname) {
     if (!job) {
       return sendJson(res, 404, { error: 'Job not found' });
     }
+    if (job.privateServiceOrder && (!user || ![job.clientId, job.assignedFreelancerId].includes(user.id) && user.role !== 'admin')) return sendJson(res, 404, { error: 'Job not found' });
     // Hide flagged jobs from freelancers and unauthenticated users
     if (job.flagged && (!user || (user.role !== 'admin' && !user.moderator && user.id !== job.clientId))) {
       return sendJson(res, 403, { error: 'Job is not available' });
@@ -2001,7 +2008,8 @@ async function handleRequest(req, res, pathname) {
       return sendJson(res, 401, { error: 'Unauthorised' });
     }
     try {
-      const { subject, message } = await getBody();
+      const { subject, message, category = 'general' } = await getBody();
+      if (!['general','account','job','service','order','payment-demo','report','privacy','technical'].includes(category)) return sendJson(res, 400, { error: 'Choose a valid ticket category' });
       if (typeof subject !== 'string' || !subject.trim() || subject.length > 160 ||
           typeof message !== 'string' || !message.trim() || message.length > 8000) {
         return sendJson(res, 400, { error: 'Subject and message are required' });
@@ -2011,6 +2019,7 @@ async function handleRequest(req, res, pathname) {
         id: generateId(),
         userId: currentUser.id,
         subject: subject.trim(),
+        category,
         status: 'open',
         createdAt: new Date().toISOString(),
         closedAt: null,
@@ -2382,8 +2391,10 @@ async function requestHandler(req, res) {
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
 
   try {
-    // Preview-only for testing until production/legal launch is approved.
-    if (process.env.VERCEL && (!postgres.enabled || process.env.GOGIG_TEST_DEPLOYMENT !== '1' || process.env.VERCEL_ENV !== 'preview')) {
+    // Hosted access is fail-closed; public non-commercial test mode is explicit.
+    const preview = process.env.VERCEL_ENV === 'preview' && process.env.GOGIG_TEST_DEPLOYMENT === '1';
+    const publicTest = process.env.VERCEL_ENV === 'production' && process.env.GOGIG_PUBLIC_TEST === '1' && process.env.GOGIG_REQUIRE_POLICY_ACK === '1' && process.env.PAYMENT_MODE === 'demo';
+    if (process.env.VERCEL && (!postgres.enabled || (!preview && !publicTest))) {
       return sendJson(res, 503, { error: 'Marketplace test backend is not configured' });
     }
     const pathname = new URL(req.url, 'http://localhost').pathname;

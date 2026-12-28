@@ -13,8 +13,9 @@ import useLiveRefresh from '../hooks/useLiveRefresh'
  * close the ticket.  Ticket messages hide moderator/admin names by
  * displaying MOD/ADMIN instead of their names.
  */
-export default function Tickets() {
+export default function Tickets({staffMode=false}) {
   const { user, loading: authLoading } = useAuth()
+  const ticketPath = staffMode ? '/staff/tickets' : '/tickets'
   const params = useParams()
   const navigate = useNavigate()
   const ticketId = params.id
@@ -25,6 +26,8 @@ export default function Tickets() {
   const [query] = useSearchParams()
   const order = query.get('order')
   const [subject, setSubject] = useState(() => order ? `Help with order #${order.slice(0, 100)}` : query.get('topic') === 'privacy' ? 'Privacy request' : '')
+  const [category,setCategory] = useState(() => order ? 'order' : query.get('topic') === 'privacy' ? 'privacy' : 'general')
+  const [filter,setFilter] = useState('')
   const [message, setMessage] = useState('')
   // For detail view
   const [ticket, setTicket] = useState(null)
@@ -73,7 +76,7 @@ export default function Tickets() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ subject: subject.trim(), message: message.trim() }),
+        body: JSON.stringify({ subject: subject.trim(), message: message.trim(), category }),
       })
       const data = await res.json()
       if (res.ok) {
@@ -82,7 +85,7 @@ export default function Tickets() {
         setSubject('')
         setMessage('')
         // Navigate to ticket detail
-        navigate(`/tickets/${data.id}`)
+        navigate(`${ticketPath}/${data.id}`)
       } else {
         setError(data.error || 'Failed to create ticket')
       }
@@ -147,10 +150,10 @@ export default function Tickets() {
     const canClose = ticket.status !== 'closed' && (ticket.userId === user.id || user.role === 'admin' || user.moderator)
     return (
       <div className='max-w-3xl mx-auto space-y-4'>
-        <button onClick={() => navigate('/tickets')} className='text-sm text-indigo-600 hover:underline'>← Back to tickets</button>
+        <button onClick={() => navigate(ticketPath)} className='text-sm text-indigo-600 hover:underline'>← Back to tickets</button>
         <h1 className='text-2xl font-semibold'>{ticket.subject}</h1>
         {error && <p role='alert' className='text-red-600'>{error}</p>}
-        <p className='text-sm text-gray-500'>Status: {ticket.status}</p>
+        <p className='text-sm text-gray-500'>Status: {ticket.status} · {ticket.category || 'general'}</p>
         {canClose && (
           <button onClick={handleCloseTicket} className='mt-1 mb-3 px-3 py-1 bg-red-700 text-white rounded'>Close Ticket</button>
         )}
@@ -188,11 +191,13 @@ export default function Tickets() {
   return (
     <div className='max-w-3xl mx-auto space-y-6'>
       <h2 className='text-3xl font-bold mb-4'>Support Tickets</h2>
-      <div className='card p-4 mb-6'>
+      {staffMode && error && <p role='alert'>{error}</p>}
+      {!staffMode && <div className='card p-4 mb-6'>
         <h3 className='text-xl font-semibold mb-2'>Open a Ticket</h3>
         {error && <p role='alert' className='text-red-500'>{error}</p>}
         <p className='text-sm mb-3'>Tickets are visible to authorized support staff. Do not include passwords, card numbers or identity documents.</p>
         <form onSubmit={handleCreate} className='space-y-3'>
+          <label className='form-label'>Issue category<select value={category} onChange={e=>setCategory(e.target.value)}>{['general','account','job','service','order','payment-demo','report','privacy','technical'].map(c=><option key={c} value={c}>{c.replaceAll('-',' ')}</option>)}</select></label>
           <label className='form-label'>Ticket subject
 <input
             className='w-full border px-3 py-2 rounded'
@@ -212,16 +217,17 @@ export default function Tickets() {
 </label>
           <button type='submit' className='btn-indigo'>Create support ticket</button>
         </form>
-      </div>
+      </div>}
       <h3 className='text-xl font-semibold mb-2'>{user.role === 'admin' || user.moderator ? 'Ticket queue' : 'Your tickets'}</h3>
-      {tickets.length === 0 && <p>No tickets yet. Use the form above to contact support.</p>}
+      {staffMode && <label className='form-label'>Filter queue<select value={filter} onChange={e=>setFilter(e.target.value)}><option value=''>All categories</option>{['general','account','job','service','order','payment-demo','report','privacy','technical'].map(c=><option key={c}>{c}</option>)}</select></label>}
+      {tickets.filter(t=>!filter||(t.category||'general')===filter).length === 0 && <p>{staffMode?'No matching tickets in this queue.':'No tickets yet. Use the form above to contact support.'}</p>}
       <ul className='space-y-4'>
-        {tickets.map((t) => (
+        {tickets.filter(t=>!filter||(t.category||'general')===filter).map((t) => (
           <li key={t.id}>
-            <Link to={`/tickets/${t.id}`} className='card flex justify-between items-center hover:shadow-md'>
+            <Link to={`${ticketPath}/${t.id}`} className='card flex justify-between items-center hover:shadow-md'>
             <div>
               <p className='font-semibold' style={{ color: 'var(--primary)' }}>{t.subject}</p>
-              <p className='text-xs text-gray-500'>Status: {t.status}</p>
+              <p className='text-xs text-gray-500'>Status: {t.status} · {t.category || 'general'}</p>
               <p className='text-xs text-gray-500'>Opened: {new Date(t.createdAt).toLocaleString()}</p>
             </div>
             {t.status === 'closed' && (

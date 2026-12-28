@@ -12,7 +12,7 @@ import Analytics from '../components/Analytics'
  * user bans.  Uses the backend admin API endpoints defined in
  * server.js.
  */
-export default function Admin() {
+export default function Admin({moderationOnly=false}) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
@@ -54,7 +54,7 @@ export default function Admin() {
           }
         }
         // Only admins fetch full job lists and all proposals
-        if (user && user.role === 'admin') {
+        if (!moderationOnly && user && user.role === 'admin') {
           const jobsRes = await fetchList('/api/admin/jobs', {
             headers: { Authorization: `Bearer ${token}` },
           })
@@ -78,7 +78,7 @@ export default function Admin() {
     if (user && (user.role === 'admin' || user.moderator)) {
       load()
     }
-  }, [user, token])
+  }, [user, token, moderationOnly])
 
   async function unflagJob(id) {
     await fetch(`/api/admin/jobs/${id}/unflag`, {
@@ -171,7 +171,7 @@ export default function Admin() {
         const usersData = await usersRes.json()
         if (usersRes.ok) setUsers(usersData)
       }
-      if (user && user.role === 'admin') {
+      if (!moderationOnly && user && user.role === 'admin') {
         // only admins refresh jobs and all proposals
         const jobsRes = await fetchList('/api/admin/jobs', {
           headers: { Authorization: `Bearer ${token}` },
@@ -235,8 +235,8 @@ export default function Admin() {
 
   return (
     <div className='space-y-8'>
-      <h2 className='text-2xl font-semibold'>Admin Dashboard</h2>
-      {user?.role === 'admin' && <Analytics />}
+      <h2 className='text-2xl font-semibold'>{moderationOnly?'Moderation workspace':'Admin Dashboard'}</h2>
+      {!moderationOnly && user?.role === 'admin' && <Analytics />}
       {loading && <Skeleton label='Loading admin' />}
       {!loading && (
         <>
@@ -293,7 +293,7 @@ export default function Admin() {
           </section>
 
           {/* All Proposals (admin only) */}
-          {user.role === 'admin' && (
+          {!moderationOnly && user.role === 'admin' && (
             <section>
               <h3 className='text-xl font-semibold mt-8 mb-2'>All Proposals</h3>
               {allProposals.length === 0 && <p className='text-gray-600'>No proposals found</p>}
@@ -332,8 +332,8 @@ export default function Admin() {
                   const isSelf = u.id === user.id
                   const isAdminTarget = u.role === 'admin'
                   const canBan = !isAdminTarget || (user.sysop && u.id !== user.id)
-                  const canMod = user.role === 'admin'
-                  const canMakeAdmin = user.sysop && u.id !== user.id
+                  const canMod = !moderationOnly && user.role === 'admin'
+                  const canMakeAdmin = !moderationOnly && user.sysop && u.id !== user.id
                   return (
                     <li key={u.id} className='p-4 border rounded-lg flex flex-wrap items-center justify-between'>
                       <div>
@@ -415,7 +415,7 @@ export default function Admin() {
           )}
 
           {/* All Jobs (admin only) */}
-          {user.role === 'admin' && (
+          {!moderationOnly && user.role === 'admin' && (
             <section>
               <h3 className='text-xl font-semibold mt-8 mb-2'>All Jobs</h3>
               {jobs.length === 0 && <p className='text-gray-600'>No jobs found</p>}

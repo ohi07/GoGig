@@ -102,20 +102,23 @@ export default function Navbar() {
           <span className='text-2xl font-semibold' style={{ color: 'var(--text)' }}>GoGig</span>
         </Link>
         <nav aria-label='Main navigation' className='site-nav flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
-          <Link to='/explore' className='nav-link'>Explore</Link>
+          <Link to='/jobs' className='nav-link'>Find work</Link>
+          <Link to='/services' className='nav-link'>Service gigs</Link>
+          <Link to='/community' className='nav-link'>Community</Link>
           {user && user.role === 'client' && (
             <Link to='/gigs/create' className='nav-link'>Post a Job</Link>
           )}
           {user && user.role === 'admin' && (
-            <Link to='/admin' className='nav-link'>Admin</Link>
+            <Link to='/staff/admin' className='nav-link'>Staff admin</Link>
           )}
           {user && user.moderator && user.role !== 'admin' && (
-            <Link to='/admin' className='nav-link'>Moderate</Link>
+            <Link to='/staff/moderation' className='nav-link'>Moderation</Link>
           )}
           {user && (
             <>
               <Link to='/dashboard' className='nav-link'>Dashboard</Link>
               <Link to='/orders' className='nav-link'>Orders</Link>
+              <Link to='/service-requests' className='nav-link'>Requests</Link>
             </>
           )}
           {!user && (
