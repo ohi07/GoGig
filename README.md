@@ -56,3 +56,9 @@ Workspace photograph by Domenico Loia on Unsplash.
 ## Performance and UI/UX audit
 
 See [the audit, API compatibility notes, deployment guidance, and verification matrix](docs/performance-ui-audit.md).
+
+## Legal, privacy and accessibility review
+
+See the [compliance audit and launch gates](docs/compliance-audit.md). The five policy/contact routes are **drafts**, with operator details configured through `backend/.env.example`. No final legal policy or commercial payment support is claimed.
+
+The Vercel configuration in `frontend/vercel.json` deploys a **read-only legal-review preview**, not the live marketplace. The regular local frontend build and Node backend retain the existing marketplace. A durable database, object storage, realtime architecture, legal approvals and appropriate hosting plan are prerequisites for a commercial deployment.
