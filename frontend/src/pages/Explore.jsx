@@ -15,7 +15,7 @@ import { fetchPage, fetchProfiles } from '../utils/paging'
  * visitors and freelancers.  Posts hide flagged content for
  * non‑admin/moderator users.
  */
-export default function Explore() {
+export default function Explore({ mode = "all" }) {
   const { user } = useAuth()
   const [posts, setPosts] = useState([])
   const [gigs, setGigs] = useState([])
@@ -222,7 +222,7 @@ export default function Explore() {
     <div className='space-y-10'>
       {error && <p role='alert' className='text-red-600'>{error}</p>}
       {/* Create Post section */}
-      {user && (
+      {mode !== 'jobs' && user && (
         <div className='card p-4'>
           <h2 className='text-lg font-semibold mb-2'>Create a Post</h2>
           <form onSubmit={handlePostSubmit} className='space-y-3'>
@@ -270,12 +270,12 @@ export default function Explore() {
       )}
 
       {/* Posts feed */}
-      <section>
+      {mode !== 'jobs' && <section>
         <h2
           className='text-2xl font-semibold mb-4'
           style={{ color: 'var(--primary)' }}
         >
-          Gig Posts
+          Community feed
         </h2>
         {loading && <Skeleton label='Loading posts' />}
         {!loading && !error && posts.length === 0 && (
@@ -389,10 +389,10 @@ export default function Explore() {
           })}
         </div>
         {postCursor && <button className='btn-indigo mt-4' disabled={morePosts} onClick={loadMorePosts}>{morePosts ? 'Loading…' : 'Load more posts'}</button>}
-      </section>
+      </section>}
 
       {/* Gigs feed */}
-      <section>
+      {mode !== 'community' && <section>
         <div className='flex flex-wrap items-center justify-between gap-3 mb-4'>
           <h2 className='text-2xl font-semibold' style={{ color: 'var(--primary)' }}>
             Jobs
@@ -417,7 +417,7 @@ export default function Explore() {
           </div>
         )}
         {jobCursor && <button className='btn-indigo mt-4' disabled={moreJobs} onClick={loadMoreJobs}>{moreJobs ? 'Loading…' : 'Load more jobs'}</button>}
-      </section>
+      </section>}
     </div>
   )
 }

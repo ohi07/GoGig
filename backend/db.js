@@ -9,7 +9,7 @@ const dbFile = process.env.GOGIG_DB_FILE
   : path.join(__dirname, 'db.json');
 const collections = [
   'users', 'jobs', 'proposals', 'tokens', 'messages', 'dms', 'posts',
-  'postComments', 'reviews', 'tickets', 'ticketMessages', 'orders',
+  'postComments', 'reviews', 'tickets', 'ticketMessages', 'orders', 'services', 'serviceRequests',
 ];
 
 function normalize(data) {

@@ -48,6 +48,9 @@ with tempfile.TemporaryDirectory(prefix="gogig-ui-") as temp:
             (f"/profile/{buyer['user']['id']}",buyer),(f"/posts/{post['id']}",buyer),("/admin",admin),
             ("/inbox",buyer),("/notifications",seller),("/orders",buyer),(f"/orders/{job['id']}",buyer),
             ("/tickets",buyer),(f"/tickets/{ticket['id']}",buyer)]
+        service=call("POST","/api/services",seller,{"title":"Fictional web design service","description":"Example deliverables","category":"Design","amount":100,"currency":"USD"})
+        call("POST",f"/api/services/{service['id']}/requests",buyer,{"message":"Fictional request"})
+        paths.extend([("/jobs",None),("/community",buyer),("/services",None),("/services",seller),("/services",buyer),("/service-requests",seller),("/staff/admin",admin),("/staff/moderation",admin),("/staff/services",admin),("/staff/tickets",admin),(f"/staff/tickets/{ticket['id']}",admin),("/staff/admin",buyer)])
         paths.extend((route,None) for route in ["/privacy-policy","/terms-and-conditions","/cookie-policy","/refund-policy","/contact"])
         results=[]
         axe_path=os.getenv("AXE_JS")

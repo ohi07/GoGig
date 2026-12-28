@@ -1,9 +1,11 @@
 const { spawnSync } = require('node:child_process');
-// Only an explicit Vercel Preview build gets the connected test interface.
+// Only a Vercel Preview or explicit public test build gets the connected interface.
 // Missing or unknown deployment environments default to a public, read-only showcase.
-const connected = process.env.VERCEL_ENV === 'preview';
+const publicTest = process.env.VERCEL_ENV === 'production' && process.env.GOGIG_PUBLIC_TEST === '1';
+const connected = process.env.VERCEL_ENV === 'preview' || publicTest;
 const env = {
   ...process.env,
+  VITE_GOGIG_PUBLIC_TEST: String(publicTest),
   VITE_GOGIG_HOSTED_BACKEND: String(connected),
   VITE_GOGIG_REVIEW_PREVIEW: String(!connected),
   VITE_GOGIG_PUBLIC_SHOWCASE: String(!connected),

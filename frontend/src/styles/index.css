@@ -303,3 +303,11 @@ html.dark .text-gray-500, html.dark .text-gray-600, html.dark .text-gray-700, ht
 .legal-document th, .legal-document td { padding: .6rem; border-bottom: 1px solid var(--control-border); vertical-align: top; }
 .legal-document th { font-weight: 600; }
 .legal-document p { line-height: 1.65; }
+
+.public-test-banner { padding: .5rem 1rem; text-align: center; background: #f8e6ba; color: #36260c; font-size: .875rem; font-weight: 600; }
+.market-hero-panel { align-self: stretch; display: grid; gap: .8rem; align-content: center; padding: clamp(1rem, 4vw, 2.5rem); min-width: 0; background: #20394b; }
+.market-hero-option { border-radius: 12px; border: 1px solid #91a8b8; display: flex; flex-direction: column; gap: .35rem; padding: 1rem; color: #fff; background: #29475a; transition: background .15s ease; }
+.market-hero-option:hover { background: #35586b; }
+.market-hero-option strong { font-size: 1.25rem; }
+.market-hero-option span { color: #e7eef4; font-size: .9rem; }
+@media (prefers-reduced-motion: reduce) { .market-hero-option { transition: none; } }

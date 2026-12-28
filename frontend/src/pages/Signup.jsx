@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { useSite } from '../config/site'
+import { useSite, PUBLIC_TEST } from '../config/site'
 
 export default function Signup() {
   const [name, setName] = useState('')
@@ -32,11 +32,11 @@ export default function Signup() {
   }
   return <div className='max-w-md mx-auto card'>
     <h1 className='text-xl font-semibold mb-4'>Join GoGig</h1>
-    <p className='mb-4'>Create a test account. Optional public profile details can be added later; do not enter sensitive information.</p>
+    <p className='mb-4'>{PUBLIC_TEST ? 'Use a fictional display name, an invented login ending in @example.test, and a new password you never use elsewhere. Do not enter real personal information.' : 'Create a test account. Optional public profile details can be added later; do not enter sensitive information.'}</p>
     {error && <p role='alert' className='text-red-600 mb-2'>{error}</p>}
     <form onSubmit={handleSubmit} className='space-y-4'>
-      <label className='form-label'>Display name<input className='w-full' autoComplete='name' value={name} onChange={e=>setName(e.target.value)} maxLength={100} required /></label>
-      <label className='form-label'>Email address<input className='w-full' type='email' autoComplete='email' value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} required /></label>
+      <label className='form-label'>Display name<input className='w-full' autoComplete={PUBLIC_TEST?'off':'name'} value={name} onChange={e=>setName(e.target.value)} maxLength={100} required /></label>
+      <label className='form-label'>{PUBLIC_TEST?'Fictional email (@example.test)':'Email address'}<input className='w-full' type='email' autoComplete={PUBLIC_TEST?'off':'email'} placeholder={PUBLIC_TEST?'your-alias@example.test':undefined} value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} required /></label>
       <label className='form-label'>Password (10–128 characters)<input className='w-full' type='password' autoComplete='new-password' value={password} onChange={e=>setPassword(e.target.value)} minLength={10} maxLength={128} required /></label>
       <label className='form-label'>Account role<select className='w-full' value={role} onChange={e=>setRole(e.target.value)}><option value='client'>Client</option><option value='freelancer'>Freelancer</option></select></label>
       <fieldset className='space-y-3'>

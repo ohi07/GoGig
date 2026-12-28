@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { PUBLIC_SHOWCASE, REVIEW_PREVIEW, useSite } from '../config/site'
+import { PUBLIC_SHOWCASE, REVIEW_PREVIEW, PUBLIC_TEST, useSite } from '../config/site'
 
 export const legalLinks = [
   ['/privacy-policy', 'Privacy Policy'], ['/terms-and-conditions', 'Terms & Conditions'],
@@ -29,17 +29,18 @@ function Privacy() {
   const site = useSite()
   return <>
     {PUBLIC_SHOWCASE && <Section title='This public showcase'><p>This read-only site shows fictional project examples. It has no registration, account, checkout, uploads or messaging, and the search filter runs in your browser only. No application database is connected. The hosting provider may process network and request metadata; its actual retention and applicable disclosures still require operator review.</p><p>The information below describes the separate test application and proposed future service, not information collected through this showcase.</p></Section>}
+    {PUBLIC_TEST && <Section title='Public test only'><p>Use fictional test identities and content. Do not include real personal details or upload sensitive documents. This is a non-commercial test, not a live hiring or payment service.</p></Section>}
     <Section title='Information the marketplace processes'>
       <ul className='list-disc pl-6 space-y-1'>
         <li>Account name, email, selected role, a salted password hash and session-token hashes for authentication and account administration.</li>
         <li>Optional public profile information, including skills, education, company, about text and profile image. Older accounts may have stored age; it is no longer requested at signup or shown publicly.</li>
-        <li>Job listings, bids, reviews, community posts, comments, reactions, and public images; order details, private messages and support ticket conversations.</li>
+        <li>Job listings, service gigs, bids, reviews, community posts, comments, reactions, and public images; private service requests, order details, messages, and categorized support ticket conversations.</li>
         <li>Order amounts, currencies, payment status and test-payment reference data. Stripe test checkout is optional; card details are entered at Stripe, not stored by GoGig.</li>
         <li>Policy acknowledgment version and time if supplied at registration. Hosting and network providers may process request metadata; actual hosting logs and retention must be confirmed.</li>
       </ul>
     </Section>
     <Section title='Purposes and visibility'>
-      <p>Information supports account access, public marketplace listings, proposals, order workflows, communication, moderation, support and security. Public profile content, job posts, community content and reviews may be viewed by others. Order participants and authorized administrators can access relevant order information; support staff can review support conversations. Do not upload confidential documents, identity documents or personal information about other people to public areas.</p>
+      <p>Information supports account access, public marketplace listings, proposals, order workflows, communication, moderation, support and security. Public profile content, job posts, published service gigs, community content and reviews may be viewed by others. Service request instructions are shared with the participants. Order participants and authorized administrators can access relevant order information; support staff can review support conversations. Do not upload confidential documents, identity documents or personal information about other people to public areas.</p>
       <p>Processing grounds, including any applicable contract, legal obligation or legitimate interest, require operator and legal review. A privacy-notice acknowledgment is not a blanket consent to unrelated processing.</p>
     </Section>
     <Section title='Storage, retention and security'>
@@ -60,7 +61,7 @@ function Privacy() {
 
 function Terms() {
   return <>
-    <Section title='Scope and accounts'><p>GoGig is a freelance-marketplace prototype where clients can post jobs and freelancers can submit proposals. Use accurate account information, protect credentials and do not impersonate others. Minimum age, contractual capacity, eligibility and prohibited regions must be determined before live operation.</p></Section>
+    <Section title='Scope and accounts'><p>GoGig is a freelance-marketplace prototype where clients can post jobs and freelancers can submit proposals and publish service gigs. {PUBLIC_TEST ? 'Use fictional identities and non-commercial test content only. Do not submit real personal information or password credentials used elsewhere.' : 'Use accurate account information, protect credentials and do not impersonate others.'} Minimum age, contractual capacity, eligibility and prohibited regions must be determined before live operation.</p></Section>
     <Section title='Acceptable use'><p>Do not use the service for unlawful tasks, deception, harassment, spam, unauthorized access, infringement, or disclosure of another person's private information without authorization. Users should have permission to publish the content and images they upload. Marketplace and moderation procedures require final operator approval.</p></Section>
     <Section title='Jobs, orders and payments'><p>Participants agree their scope, price and deliverables. This build supports demonstration payments and optional Stripe test checkout; neither is a real-money marketplace settlement. Payouts, genuine charges, refunds, cancellation and dispute handling are not implemented for commercial operation. See the <Link className='underline' to='/refund-policy'>Refund Policy</Link>.</p></Section>
     <Section title='Availability, disclaimers and liability'><p>Services and listings may be incomplete or unavailable. The prototype does not verify every user, guarantee work quality, delivery or earnings, or hold funds in escrow. Proposed warranty exclusions, limitation of liability, indemnities and remedies require qualified legal review. No mandatory consumer rights are purportedly waived by this draft.</p></Section>
