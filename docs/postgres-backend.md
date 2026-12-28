@@ -37,3 +37,11 @@ Stop local writes; make separate backups of DB JSON and uploads. Run `npm run db
 - Run `npm run build --prefix frontend`, root hosted build and `git diff --check`.
 - Protected deployment must pass live health + API routing before being considered connected. User/operator must approve actual connection and complete screen-reader and Stripe test QA where applicable.
 - Production remains intentionally gated: Vercel Hobby is personal/non-commercial. Operator/counsel approval, age/retention/deletion, backup/restore drills, rate limiting and real payments/payouts require separate work. Don't treat a successful demo deployment as a commercial launch. See compliance-audit.md.
+
+## Public showcase and protected Preview separation
+
+Root Vercel builds now run `node scripts/vercel-build.cjs`. Only the explicit `VERCEL_ENV=preview` environment builds the connected marketplace. All other environments build a read-only non-commercial project showcase with clearly fictional, locally filtered examples, no account/payment forms, no API requests and no upstream database connection. The server-side Preview-only guard remains in place, even if a direct API request is made or a production credential is mistakenly configured. The protected test data is not published. The separate frontend-only legal-review build remains unchanged.
+
+The public demo is not a commercial service. Operator and legal review, real-payment provider and payout integration, a permitted commercial hosting plan, abuse controls, retention/erasure and backups are required for actual launch. Do not copy Preview credentials into Production. Use a fresh isolated production database and restricted role for any later authorized launch; the QA data must not be migrated.
+
+Verification: `VERCEL_ENV=production node scripts/vercel-build.cjs`, then `CHROMIUM=/path/to/chromium AXE_JS=/path/to/axe.min.js python tests/showcase_smoke.py`. The nine routes are checked at 320, 375, 768, 1024 and 1440 px; optional axe scan at 1024 px; verifies filtering, empty state, absence of signup/email controls and no API/uploads browser requests or auth token. Rebuild with `VERCEL_ENV=preview` and run the normal API and responsive regression suite separately.
