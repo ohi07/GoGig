@@ -116,3 +116,44 @@ test('community reactions and private ticket access', async () => {
   assert.equal((await api('/api/auth/logout', seller, 'POST')).response.status, 200);
   assert.equal((await api('/api/auth/me', seller)).response.status, 401);
 });
+
+test('policy inventory, separate explicit acknowledgment, minimization and private profile fields', async () => {
+  const { POLICY_VERSION, validateAcknowledgment } = require('../legal');
+  const site = await api('/api/site-policy');
+  assert.equal(site.response.status, 200);
+  assert.equal(site.data.status, 'draft');
+  assert.equal(site.data.version, POLICY_VERSION);
+  assert.equal(validateAcknowledgment({}).value, null);
+  assert.ok(validateAcknowledgment({ policyAcknowledgment: { version: POLICY_VERSION, terms: true, privacyNotice: false } }).error);
+  assert.ok(validateAcknowledgment({ policyAcknowledgment: { version: 'wrong', terms: true, privacyNotice: true } }).error);
+  const reject = await api('/api/auth/register', null, 'POST', {
+    name:'Partial Ack', email:'partial@example.test', password:'test-password-123', role:'freelancer',
+    policyAcknowledgment:{ version:POLICY_VERSION,terms:true,privacyNotice:false }
+  });
+  assert.equal(reject.response.status, 400);
+  const created = await api('/api/auth/register', null, 'POST', {
+    name:'Policy Tester', email:'policy@example.test', password:'test-password-123', role:'freelancer',
+    age:27, skills:'Testing', policyAcknowledgment:{ version:POLICY_VERSION,terms:true,privacyNotice:true }
+  });
+  assert.equal(created.response.status, 200);
+  const data = JSON.parse(await fs.readFile(path.join(directory,'db.json'),'utf8'));
+  const stored = data.users.find(person => person.id === created.data.user.id);
+  assert.equal(stored.age, null);
+  assert.equal(stored.policyAcknowledgment.version, POLICY_VERSION);
+  assert.equal(stored.policyAcknowledgment.terms, true);
+  assert.equal(stored.policyAcknowledgment.privacyNotice, true);
+  assert.ok(stored.policyAcknowledgment.acknowledgedAt);
+  const publicProfile = await api('/api/users/' + stored.id);
+  assert.equal(publicProfile.data.age,null);
+  assert.equal(publicProfile.data.email,undefined);
+  assert.equal(publicProfile.data.policyAcknowledgment,undefined);
+  const update = await api('/api/users/me', created.data, 'PUT', { age:30, skills:null, removeAvatar:true });
+  assert.equal(update.response.status,200);
+  assert.equal(update.data.age,null);
+  assert.deepEqual(update.data.skills,[]);
+  const page = await fetch(origin + '/privacy-policy');
+  assert.equal(page.status,200);
+  assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal(page.headers.get('referrer-policy'),'no-referrer');
+  assert.equal(page.headers.get('x-content-type-options'),'nosniff');
+});
