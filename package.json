@@ -1,0 +1,9 @@
+{
+  "name": "gogig-hosted",
+  "private": true,
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "build": "npm run build --prefix frontend",
+    "test": "npm test --prefix backend"
+  }
+}

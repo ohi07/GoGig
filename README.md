@@ -62,3 +62,7 @@ See [the audit, API compatibility notes, deployment guidance, and verification m
 See the [compliance audit and launch gates](docs/compliance-audit.md). The five policy/contact routes are **drafts**, with operator details configured through `backend/.env.example`. No final legal policy or commercial payment support is claimed.
 
 The Vercel configuration in `frontend/vercel.json` deploys a **read-only legal-review preview**, not the live marketplace. The regular local frontend build and Node backend retain the existing marketplace. A durable database, object storage, realtime architecture, legal approvals and appropriate hosting plan are prerequisites for a commercial deployment.
+
+## Optional persistent PostgreSQL backend
+
+See [PostgreSQL migration and protected Vercel test setup](docs/postgres-backend.md). The existing local JSON mode still works. With a server-side DATABASE_URL, the application stores data and image variants in PostgreSQL and uses authenticated cross-instance refresh polling. The root Vercel configuration targets a protected test deployment; the original frontend-only Vercel configuration remains the legal review preview.
