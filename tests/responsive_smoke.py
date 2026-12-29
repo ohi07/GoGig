@@ -54,13 +54,15 @@ with tempfile.TemporaryDirectory(prefix="gogig-ui-") as temp:
         paths.extend((route,None) for route in ["/privacy-policy","/terms-and-conditions","/cookie-policy","/refund-policy","/contact"])
         results=[]
         axe_path=os.getenv("AXE_JS")
+        theme=os.getenv("QA_THEME","light")
         violations=[]
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM","/usr/bin/chromium"),args=["--no-sandbox"])
             for route, user in paths:
                 label = route.replace(job['id'],'JOB').replace(open_job['id'],'OPEN_JOB').replace(post['id'],'POST').replace(ticket['id'],'TICKET').replace(buyer['user']['id'],'CLIENT').replace(seller['user']['id'],'FREELANCER')
-                for width in ([1024] if axe_path else [320, 375, 768, 1024, 1440]):
+                for width in ([1024] if axe_path else [int(w) for w in os.getenv("QA_WIDTHS","320,375,768,1024,1440").split(",")]):
                     context=browser.new_context(viewport={"width":width,"height":850},reduced_motion="reduce",bypass_csp=bool(axe_path))
+                    context.add_init_script("localStorage.setItem('theme', "+json.dumps(theme)+")")
                     if user: context.add_init_script("localStorage.setItem('token', "+json.dumps(user["token"])+")")
                     page=context.new_page()
                     errors=[]
@@ -86,6 +88,25 @@ with tempfile.TemporaryDirectory(prefix="gogig-ui-") as temp:
             context=browser.new_context(viewport={"width":375,"height":900})
             context.add_init_script("localStorage.setItem('token', "+json.dumps(buyer["token"])+")")
             page=context.new_page()
+            page.goto(origin+"/")
+            page.get_by_role("button",name="Menu",exact=True).click()
+            assert page.get_by_role("link",name="Orders",exact=True).is_visible()
+            page.keyboard.press("Escape")
+            assert page.get_by_role("button",name="Menu",exact=True).get_attribute("aria-expanded")=="false"
+            page.get_by_role("button",name="Theme: Light",exact=True).click()
+            assert page.locator("html").get_attribute("class")=="dark"
+            page.get_by_role("button",name="Theme: Dark",exact=True).click()
+            assert page.locator("html").get_attribute("class")=="night"
+            page.get_by_role("button",name="Theme: Night",exact=True).click()
+            page.get_by_label("Search type").select_option("services")
+            page.get_by_role("searchbox",name="Search service gigs").fill("Fictional web design")
+            page.get_by_role("button",name="Search",exact=True).click()
+            page.get_by_role("heading",name="Fictional web design service").wait_for()
+            assert page.get_by_role("searchbox",name="Search service gigs").input_value()=="Fictional web design"
+            page.goto(origin+"/")
+            page.get_by_role("link",name="Design",exact=True).click()
+            page.get_by_role("heading",name="Fictional web design service").wait_for()
+            assert page.get_by_role("combobox",name="Filter by category").input_value()=="Design"
             page.goto(origin+"/explore")
             page.get_by_role("button",name="Load more jobs").wait_for()
             page.get_by_role("button",name="Load more jobs").click()
@@ -102,9 +123,17 @@ with tempfile.TemporaryDirectory(prefix="gogig-ui-") as temp:
             button.click()
             page.get_by_role("alert").filter(has_text="Reaction could not be saved").wait_for()
             assert button.get_attribute("aria-pressed")=="false"
+            context.close()
+            context=browser.new_context(viewport={"width":375,"height":900})
+            context.add_init_script("localStorage.setItem('token', "+json.dumps(seller["token"])+")")
+            page=context.new_page()
+            page.goto(origin+"/dashboard")
+            page.get_by_role("main").get_by_role("link",name="Publish a gig").click()
+            page.get_by_role("heading",name="Publish your service").wait_for()
+            assert page.get_by_role("checkbox",name="My gigs").is_checked()
             context.close(); browser.close()
         bad=[row for row in results if row[3]>1 or row[4] or row[5]]
-        print(f"Responsive checks: {len(results)}; problematic: {len(bad)}; interaction tests: load more, debounce, reaction rollback passed")
+        print(f"Responsive checks: {len(results)}; problematic: {len(bad)}; interaction tests: mobile menu, themes, service search/category, gig publishing shortcut, load more, debounce, reaction rollback passed")
         for row in bad: print(row)
         print(f"Accessibility: {len(violations)} routes with axe violations" if axe_path else "")
         assert not bad

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 /**
@@ -11,18 +11,20 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const err = await login({ email, password });
-    if (err) {
-      setError(err);
-    } else {
-      setError('');
-      navigate('/dashboard');
-    }
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const err = await login({ email, password });
+      if (err) setError(err);
+      else navigate('/dashboard');
+    } finally { setBusy(false); }
   }
 
   /**
@@ -34,9 +36,9 @@ export default function Login() {
    */
   return (
     <div className='max-w-md mx-auto card'>
-      <h2 className='text-xl font-semibold mb-4' style={{ color: 'var(--text)' }}>
+      <h1 className='text-2xl font-semibold mb-4' style={{ color: 'var(--text)' }}>
         Log in to GoGig
-      </h2>
+      </h1>
       {error && <p role='alert' className='text-red-600 mb-2'>{error}</p>}
       <form onSubmit={handleSubmit} className='space-y-4'>
         <label className='form-label'>Email address
@@ -59,8 +61,9 @@ export default function Login() {
           required
         />
 </label>
-        <button type='submit' className='w-full btn-indigo'>Log in</button>
+        <button type='submit' disabled={busy} className='w-full btn-indigo'>{busy ? 'Logging in…' : 'Log in'}</button>
       </form>
+      <p className='text-sm mt-5 text-gray-600'>New to GoGig? <Link className='home-text-link' to='/signup'>Create an account</Link></p>
     </div>
   );
 }

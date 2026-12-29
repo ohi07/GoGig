@@ -113,8 +113,8 @@ export default function Dashboard() {
   return (
     <div className='space-y-8'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <h2 className='text-2xl font-semibold'>Dashboard</h2>
-        <Link className='btn-indigo' to='/orders'>View orders</Link>
+        <div><h1 className='text-3xl font-bold'>Dashboard</h1><p className='mt-1 text-gray-600'>{user.role === 'client' ? 'Manage your jobs, proposals and service requests.' : user.role === 'freelancer' ? 'Manage your services, proposals and orders.' : 'Manage your account and staff workspace.'}</p></div>
+        <div className='flex flex-wrap gap-2'><Link className='btn-secondary' to='/orders'>View orders</Link><Link className='btn-secondary' to='/service-requests'>Requests</Link>{user.role === 'client' && <Link className='btn-indigo' to='/gigs/create'>Post a job</Link>}{user.role === 'freelancer' && <Link className='btn-indigo' to='/services?create=1'>Publish a gig</Link>}{user.role === 'admin' && <Link className='btn-indigo' to='/staff/admin'>Staff admin</Link>}</div>
       </div>
       {loading && <Skeleton label='Loading dashboard' />}
       {!loading && user.role === 'client' && (
