@@ -105,6 +105,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/forum",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/account/settings",
+      "destination": "/index.html"
+    },
+    {
       "source": "/services",
       "destination": "/index.html"
     },
