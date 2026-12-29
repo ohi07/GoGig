@@ -15,9 +15,21 @@ import { fetchPage, fetchProfiles } from '../utils/paging'
  * visitors and freelancers.  Posts hide flagged content for
  * non‑admin/moderator users.
  */
+const forumCategories = ['General', 'Introductions', 'Freelancing', 'Hiring & projects', 'Career & skills', 'Feedback']
+
 export default function Explore({ mode = "all" }) {
   const { user } = useAuth()
   const [posts, setPosts] = useState([])
+  const [topicTitle,setTopicTitle]=useState('')
+  const [topicCategory,setTopicCategory]=useState('General')
+  const [forumQuery,setForumQuery]=useState('')
+  const [forumCategory,setForumCategory]=useState('')
+  const [forumSort,setForumSort]=useState('newest')
+  const [composing,setComposing]=useState(false)
+  const [publishing,setPublishing]=useState(false)
+  const [forumNotice,setForumNotice]=useState('')
+  const forumPath=mode==='community'?'/api/posts?'+new URLSearchParams({q:forumQuery,category:forumCategory,sort:forumSort}):'/api/posts'
+
   const [gigs, setGigs] = useState([])
   const [params] = useSearchParams()
   const search = params.get('q') || ''
@@ -45,6 +57,7 @@ export default function Explore({ mode = "all" }) {
   const headers = token ? { Authorization: 'Bearer ' + token } : {}
 
   useEffect(() => {
+    if(mode==='jobs')return
     const controller = new AbortController()
     postPageRequest.current?.abort()
     setMorePosts(false)
@@ -52,7 +65,7 @@ export default function Explore({ mode = "all" }) {
     setPosts([])
     setError('')
     setPostCursor(null)
-    fetchPage('/api/posts', { headers, signal: controller.signal })
+    const timer=setTimeout(()=>fetchPage(forumPath, { headers, signal: controller.signal })
       .then(async ({ items, next }) => {
         const profiles = await fetchProfiles(items.map(post => post.userId), token, controller.signal).catch(() => ({}))
         if (controller.signal.aborted) return
@@ -61,9 +74,9 @@ export default function Explore({ mode = "all" }) {
         setPostCursor(next)
       })
       .catch(() => { if (!controller.signal.aborted) setError('Failed to load posts. Refresh to retry.') })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => { controller.abort(); postPageRequest.current?.abort() }
-  }, [token])
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) }),mode==='community'?300:0)
+    return () => { clearTimeout(timer);controller.abort(); postPageRequest.current?.abort() }
+  }, [token,mode,forumPath])
 
   async function loadJobs(cursor, controller) {
     const { items, next } = await fetchPage('/api/jobs?q=' + encodeURIComponent(query), { signal: controller.signal }, { cursor })
@@ -73,6 +86,7 @@ export default function Explore({ mode = "all" }) {
   }
 
   useEffect(() => {
+    if(mode==='community')return
     const controller = new AbortController()
     searchRequest.current?.abort()
     searchRequest.current = controller
@@ -86,7 +100,7 @@ export default function Explore({ mode = "all" }) {
         .finally(() => { if (!controller.signal.aborted) setJobsLoading(false) })
     }, 300)
     return () => { clearTimeout(timer); controller.abort(); searchRequest.current?.abort() }
-  }, [query])
+  }, [query,mode])
 
   async function loadMoreJobs() {
     if (!jobCursor || moreJobs) return
@@ -104,7 +118,7 @@ export default function Explore({ mode = "all" }) {
     postPageRequest.current = controller
     setMorePosts(true)
     try {
-      const { items, next } = await fetchPage('/api/posts', { headers, signal: controller.signal }, { cursor: postCursor })
+      const { items, next } = await fetchPage(forumPath, { headers, signal: controller.signal }, { cursor: postCursor })
       const profiles = await fetchProfiles(items.map(post => post.userId), token, controller.signal).catch(() => ({}))
       if (controller.signal.aborted) return
       setUserMap(previous => ({ ...previous, ...profiles }))
@@ -178,11 +192,13 @@ export default function Explore({ mode = "all" }) {
 
   async function handlePostSubmit(e) {
     e.preventDefault()
+    if(publishing)return
     setError('')
     if (!content.trim()) {
       setError('Content is required')
       return
     }
+    setPublishing(true);setForumNotice('')
     try {
       const token = localStorage.getItem('token')
       const res = await fetch('/api/posts', {
@@ -191,15 +207,17 @@ export default function Explore({ mode = "all" }) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ content: content.trim(), imageBase64, imageAlt }),
+        body: JSON.stringify({ content: content.trim(), imageBase64, imageAlt, ...(mode==='community'?{title:topicTitle.trim(),category:topicCategory}:{}) }),
       })
       const data = await res.json()
       if (res.ok) {
         setContent('')
+        setTopicTitle('');setComposing(false);if(data.flagged)setForumNotice('Your discussion is under moderation and not publicly visible yet.');else setForumNotice('Your post was published.')
+        if(mode==='community'){setForumQuery('');setForumCategory('');setForumSort('newest')}
         setImageBase64(null)
         setImageAlt('')
         // Prepend new post
-        setPosts((prev) => [data, ...prev])
+        if(!data.flagged||user?.role==='admin'||user?.moderator)setPosts((prev) => [data, ...prev])
         // Add author to map
         if (!userMap[data.userId]) {
           const profileRes = await fetch(`/api/users/${data.userId}`, {
@@ -215,22 +233,27 @@ export default function Explore({ mode = "all" }) {
       }
     } catch (err) {
       setError('Failed to create post')
-    }
+    } finally {setPublishing(false)}
   }
 
   return (
-    <div className='space-y-10'>
+    <div className='space-y-6'>
+      {mode==='community'&&<><section className='forum-hero'><div><h1 className='text-3xl sm:text-4xl font-bold'>GoGig Forum</h1><p className='mt-2'>Ask questions, exchange ideas, and connect with clients and freelancers.</p></div>{user?<button className='btn-indigo' onClick={()=>setComposing(v=>!v)}>{composing?'Close editor':'Start a discussion'}</button>:<Link to='/signup' className='btn-indigo'>Join the discussion</Link>}</section>
+      <section className='card space-y-4'><div className='flex flex-wrap gap-2' aria-label='Discussion categories'>{['',...forumCategories].map(c=><button key={c||'all'} type='button' aria-pressed={forumCategory===c} className={forumCategory===c?'btn-indigo':'home-chip'} onClick={()=>setForumCategory(c)}>{c||'All discussions'}</button>)}</div>
+      <div className='grid gap-3 sm:grid-cols-2'><label className='form-label'>Search discussions<input type='search' maxLength={160} value={forumQuery} onChange={e=>setForumQuery(e.target.value)} placeholder='Search topics and messages'/></label><label className='form-label'>Sort by<select aria-label='Sort discussions' value={forumSort} onChange={e=>setForumSort(e.target.value)}><option value='newest'>Latest discussions</option><option value='replies'>Most replies</option></select></label></div></section></>}
+      {forumNotice&&<p role='status' className='text-gray-600'>{forumNotice}</p>}
       {error && <p role='alert' className='text-red-600'>{error}</p>}
       {/* Create Post section */}
-      {mode !== 'jobs' && user && (
+      {mode !== 'jobs' && user && (mode!=='community'||composing) && (
         <div className='card p-4'>
-          <h2 className='text-lg font-semibold mb-2'>Create a Post</h2>
+          <h2 className='text-lg font-semibold mb-2'>{mode==='community'?'Start a discussion':'Create a Post'}</h2>
           <form onSubmit={handlePostSubmit} className='space-y-3'>
+            {mode==='community'&&<><label className='form-label'>Discussion title<input required maxLength={160} value={topicTitle} onChange={e=>setTopicTitle(e.target.value)} placeholder='What would you like to discuss?'/></label><label className='form-label'>Discussion category<select aria-label='Discussion category' value={topicCategory} onChange={e=>setTopicCategory(e.target.value)}>{forumCategories.map(c=><option key={c}>{c}</option>)}</select></label></>}
             <label className='form-label'>Post content
 <textarea
               className='w-full border px-3 py-2 rounded'
               placeholder="What's on your mind?"
-              value={content}
+              value={content} required maxLength={6000}
               onChange={(e) => setContent(e.target.value)}
               rows={3}
             ></textarea>
@@ -264,7 +287,7 @@ export default function Explore({ mode = "all" }) {
             </div>
             {imageBase64 && <label className='form-label'>Image description (optional, for screen readers)<input className='w-full' maxLength={240} value={imageAlt} onChange={e=>setImageAlt(e.target.value)} /></label>}
             <p className='text-sm'>Posts and images may be public. Share only content you have permission to publish.</p>
-            <button type='submit' className='btn-indigo'>Publish post</button>
+            <button type='submit' className='btn-indigo' disabled={publishing}>{publishing?'Publishing…':mode==='community'?'Publish discussion':'Publish post'}</button>
           </form>
         </div>
       )}
@@ -275,11 +298,11 @@ export default function Explore({ mode = "all" }) {
           className='text-2xl font-semibold mb-4'
           style={{ color: 'var(--primary)' }}
         >
-          Community feed
+          {mode==='community'?(forumCategory||'All discussions'):'Community feed'}
         </h2>
         {loading && <Skeleton label='Loading posts' />}
         {!loading && !error && posts.length === 0 && (
-          <p className='card'>No posts yet. {user ? 'Use the form above to share your first post.' : <Link className='underline' to='/login'>Sign in to share a post.</Link>}</p>
+          <div className='card empty-state'><p>{mode==='community'&&(forumQuery||forumCategory)?'No matching discussions.':'No posts yet.'}</p>{mode==='community'&&(forumQuery||forumCategory)?<button className='btn-secondary' onClick={()=>{setForumQuery('');setForumCategory('')}}>Clear filters</button>:user&&mode==='community'?<button className='btn-secondary' onClick={()=>setComposing(true)}>Start a discussion</button>:user?'Use the form above to share your first post.':<Link className='home-text-link' to='/login'>Sign in to share a post.</Link>}</div>
         )}
         {reactionError && <p role='alert' className='text-red-600'>{reactionError}</p>}
         <div className='flex flex-col space-y-4'>
@@ -333,7 +356,9 @@ export default function Explore({ mode = "all" }) {
                     </span>
                   </div>
                 </div>
-                <p style={{ color: 'var(--text)' }}>{post.content}</p>
+                {mode==='community'&&<div className='mb-2'><span className='listing-category'>{post.category||'General'}</span></div>}
+                {post.title&&<h3 className='text-xl font-semibold mb-2'><Link className='nav-link hover:underline' to={'/posts/'+post.id}>{post.title}</Link></h3>}
+                <p className={mode==='community'?'listing-summary whitespace-pre-wrap':'whitespace-pre-wrap'}>{post.content}</p>
                 {imageSrc && (
                   <ResponsiveImage
                     src={imageSrc}
@@ -362,7 +387,7 @@ export default function Explore({ mode = "all" }) {
                     className='hover:underline'
                     style={{ color: 'var(--primary)' }}
                   >
-                    View & Comment
+                    {mode==='community'?`Read discussion · ${post.replyCount||0} ${post.replyCount===1?'reply':'replies'}`:'View & Comment'}
                   </Link>
                   {/* Post actions */}
                   {user && user.id === post.userId && (
@@ -380,7 +405,7 @@ export default function Explore({ mode = "all" }) {
                       onClick={() => reportPost(post.id)}
                       className='text-xs text-yellow-600 hover:underline'
                     >
-                      Flag
+                      Report
                     </button>
                   )}
                 </div>

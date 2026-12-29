@@ -179,3 +179,9 @@ main .flex-1 { min-width: 0; }
   header, footer, .order-actions { display: none !important; }
   .order-receipt { background: white; color: black; border: 1px solid #ddd; box-shadow: none; }
 }
+
+.forum-hero { background: #14382f; color: #f7fcf9; border-radius: 1rem; padding: clamp(1.25rem, 4vw, 2.5rem); display:flex; align-items:center; justify-content:space-between; gap:1.25rem; flex-wrap:wrap; }
+.forum-hero p { color:#d0e6da; max-width: 42rem; }
+.forum-hero .btn-indigo { color:#292319; background:#e1b86b; white-space:nowrap; }
+.forum-hero .btn-indigo:hover { background:#f8d392; }
+.forum-hero :focus-visible { outline-color:#facc80; }

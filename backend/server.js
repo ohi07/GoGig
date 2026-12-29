@@ -12,6 +12,7 @@ const { hashPassword, verifyPassword, issueToken, tokenRecord } = require('./sec
 const live = require('./live');
 const orders = require('./orders');
 const { handleServices } = require('./services');
+const verification = require('./verification');
 const { sitePolicy, validateAcknowledgment } = require('./legal');
 
 // Generate a semi‑unique ID using the current time and random bytes
@@ -25,6 +26,7 @@ function generateId() {
 // words appear in a job title/description or a proposal cover letter then
 // the content is automatically flagged.  In a real application you would
 // likely use a more sophisticated profanity filter.  These are examples.
+const FORUM_CATEGORIES = ['General', 'Introductions', 'Freelancing', 'Hiring & projects', 'Career & skills', 'Feedback'];
 const BANNED_WORDS = ['slang', 'irrelevant', 'badword', 'inappropriate'];
 
 // Check whether a given piece of text contains a banned word.  Returns
@@ -241,8 +243,11 @@ async function handleRequest(req, res, pathname) {
       if (acknowledgment.error) return sendJson(res, 400, { error: acknowledgment.error });
       const normalizedEmail = email.trim().toLowerCase();
       const db = await readDb();
+      const verifiedRegistration = verification.requested();
+      if (verifiedRegistration && !verification.available()) return sendJson(res, 503, {error:'Email verification is temporarily unavailable. Please try again later.'});
+      if (verifiedRegistration && normalizedEmail.endsWith('@example.test')) return sendJson(res, 400, {error:'Use an email address you can receive messages at.'});
       if (process.env.GOGIG_PUBLIC_TEST === '1') {
-        if (!normalizedEmail.endsWith('@example.test')) return sendJson(res, 400, { error: 'Use a fictional login address ending in @example.test.' });
+        if (!verifiedRegistration && !normalizedEmail.endsWith('@example.test')) return sendJson(res, 400, { error: 'Use a fictional login address ending in @example.test.' });
         if (db.users.length >= 100) return sendJson(res, 409, { error: 'Public test account limit reached.' });
       }
       if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
@@ -269,10 +274,10 @@ async function handleRequest(req, res, pathname) {
         // New accounts do not need age. Do not persist new age data.
         age: null,
         ...(acknowledgment.value ? { policyAcknowledgment: acknowledgment.value } : {}),
-        skills: normalizedSkills,
-        education: education || null,
-        company: company || null,
-        about: about || null,
+        skills: verifiedRegistration ? [] : normalizedSkills,
+        education: verifiedRegistration ? null : education || null,
+        company: verifiedRegistration ? null : company || null,
+        about: verifiedRegistration ? null : about || null,
         // New fields: moderator flag and avatar
         moderator: false,
         avatar: null,
@@ -282,6 +287,16 @@ async function handleRequest(req, res, pathname) {
         sysop: false,
         prevRole: null,
       };
+      if (verifiedRegistration) {
+        const challenge = verification.issue(db, user, verification.clientAddress(req));
+        if (challenge.error) return sendJson(res, 429, {error:challenge.error});
+        // Commit the bounded challenge before making a network request; never
+        // hold the shared database lock while waiting for the email provider.
+        await writeDb(db);
+        try { await verification.send(user.email, challenge); }
+        catch { return sendJson(res, 503, {error:'Could not deliver a verification code. Wait a minute and try again.'}); }
+        return sendJson(res, 202, {verificationRequired:true, challengeId:challenge.id, expiresInSeconds:challenge.expiresInSeconds});
+      }
       db.users.push(user);
       const token = issueToken(db, user.id);
       await writeDb(db);
@@ -295,11 +310,74 @@ async function handleRequest(req, res, pathname) {
           banned: user.banned,
           moderator: !!user.moderator,
           avatar: user.avatar || null,
+          emailVerified: Boolean(user.emailVerifiedAt),
         },
       });
     } catch (err) {
       return sendJson(res, 500, { error: 'Failed to register user' });
     }
+  }
+
+  if (pathname === '/api/auth/verify-email' && req.method === 'POST') {
+    if (!verification.available()) return sendJson(res, 503, {error:'Email verification is unavailable.'});
+    const {challengeId, code} = getBody();
+    if (typeof challengeId !== 'string' || !/^[a-f0-9]{64}$/.test(challengeId)) return sendJson(res, 400, {error:'Request a new code.'});
+    const db = await readDb();
+    const checked = verification.verify(db, challengeId, code);
+    if (checked.error) { await writeDb(db); return sendJson(res, 400, {error:checked.error}); }
+    const user = checked.user;
+    if (db.users.some(u => u.email.toLowerCase() === user.email) ||
+        (process.env.GOGIG_PUBLIC_TEST === '1' && db.users.length >= 100)) {
+      await writeDb(db);
+      return sendJson(res, 409, {error:'Unable to complete registration. Try logging in or contact support.'});
+    }
+    user.emailVerifiedAt = new Date().toISOString();
+    db.users.push(user);
+    const token = issueToken(db, user.id);
+    await writeDb(db);
+    return sendJson(res, 200, {token, user:{id:user.id,name:user.name,email:user.email,role:user.role, moderator:false, banned:false, avatar:null,emailVerified:true}});
+  }
+
+  if (pathname === '/api/auth/resend-code' && req.method === 'POST') {
+    if (!verification.available()) return sendJson(res, 503, {error:'Email verification is unavailable.'});
+    const {challengeId} = getBody();
+    if (typeof challengeId !== 'string' || !/^[a-f0-9]{64}$/.test(challengeId)) return sendJson(res, 400, {error:'Request a new code.'});
+    const db = await readDb();
+    verification.clean(db, Date.now());
+    const pending = db.pendingRegistrations.find(p => p.id === challengeId);
+    if (!pending) return sendJson(res, 400, {error:'This request expired. Start registration again.'});
+    const challenge = verification.issue(db, pending.user, verification.clientAddress(req));
+    if (challenge.error) return sendJson(res, 429, {error:challenge.error});
+    await writeDb(db);
+    try { await verification.send(pending.user.email, challenge); }
+    catch { return sendJson(res, 503, {error:'Could not deliver a new code. Start registration again after a minute.'}); }
+    return sendJson(res, 202, {verificationRequired:true,challengeId:challenge.id,expiresInSeconds:challenge.expiresInSeconds});
+  }
+
+  // The authenticated actor can switch only ordinary marketplace roles. Keep
+  // role-bound workflows usable by refusing a switch while work is outstanding.
+  if (pathname === '/api/auth/account-type' && req.method === 'PUT') {
+    const actor = await authenticate(req);
+    if (!actor) return sendJson(res, 401, {error:'Sign in first.'});
+    if (actor.role === 'admin' || actor.moderator || actor.sysop || actor.prevRole) return sendJson(res, 403, {error:'Staff account types are managed separately.'});
+    const {role, password} = getBody();
+    if (!['client','freelancer'].includes(role) || typeof password !== 'string' || !password || password.length > 128)
+      return sendJson(res, 400, {error:'Choose a marketplace account type and confirm your password.'});
+    if (!await verifyPassword(password, actor.password)) return sendJson(res, 403, {error:'Incorrect password.'});
+    const db = await readDb();
+    const user = db.users.find(u => u.id === actor.id);
+    if (user.role !== role) {
+      const unfinished = db.jobs.some(j => (j.clientId === user.id || j.assignedFreelancerId === user.id) && !['completed','cancelled','closed'].includes(j.status)) ||
+        db.proposals.some(p => p.freelancerId === user.id && ['pending','flagged'].includes(p.status) && db.jobs.some(j=>j.id===p.jobId && !['completed','cancelled','closed'].includes(j.status))) ||
+        db.services.some(s => s.freelancerId === user.id && s.status === 'active') ||
+        db.serviceRequests.some(r => [r.clientId,r.freelancerId].includes(user.id) && r.status === 'pending') ||
+        db.orders.some(o => [o.clientId,o.freelancerId].includes(user.id) && !['completed','cancelled','closed'].includes(o.status));
+      if (unfinished) return sendJson(res, 409, {error:'Finish active jobs, orders and requests, withdraw outstanding proposals or pause service gigs before changing account type. Contact support if needed.'});
+      user.role = role;
+      await writeDb(db);
+      live.publish([user.id]);
+    }
+    return sendJson(res, 200, {role:user.role});
   }
 
   if (pathname === '/api/auth/login' && req.method === 'POST') {
@@ -331,6 +409,7 @@ async function handleRequest(req, res, pathname) {
           banned: user.banned,
           moderator: !!user.moderator,
           avatar: user.avatar || null,
+          emailVerified: Boolean(user.emailVerifiedAt),
         },
       });
     } catch (err) {
@@ -360,6 +439,7 @@ async function handleRequest(req, res, pathname) {
       banned: user.banned || false,
       moderator: !!user.moderator,
       avatar: user.avatar || null,
+      emailVerified: Boolean(user.emailVerifiedAt),
     });
   }
 
@@ -440,6 +520,39 @@ async function handleRequest(req, res, pathname) {
     } catch (err) {
       return sendJson(res, 500, { error: 'Failed to create job' });
     }
+  }
+
+  // Close an unassigned job without deleting its history or proposals.
+  const closeJob = pathname.match(/^\/api\/jobs\/([^/]+)\/close$/);
+  if (closeJob && req.method === 'PUT') {
+    const actor = await authenticate(req);
+    if (!actor || actor.role !== 'client') return sendJson(res,403,{error:'Only the job owner can close a listing'});
+    const db = await readDb();
+    const job = db.jobs.find(j=>j.id===closeJob[1] && j.clientId===actor.id);
+    if (!job) return sendJson(res,404,{error:'Job not found'});
+    if (!['open','flagged'].includes(job.status) || job.assignedFreelancerId || db.orders.some(o=>o.jobId===job.id))
+      return sendJson(res,409,{error:'Assigned jobs and orders cannot be closed here'});
+    job.status='closed';
+    const affected=[];
+    for (const p of db.proposals) {
+      if (p.jobId===job.id && ['pending','flagged'].includes(p.status)) {p.status='rejected';p.notified=false;affected.push(p.freelancerId);}
+    }
+    await writeDb(db);live.publish([actor.id,...affected]);
+    return sendJson(res,200,{status:job.status});
+  }
+
+  const withdrawProposal = pathname.match(/^\/api\/proposals\/([^/]+)\/withdraw$/);
+  if (withdrawProposal && req.method === 'PUT') {
+    const actor = await authenticate(req);
+    if (!actor || actor.role !== 'freelancer') return sendJson(res,403,{error:'Only the proposal owner can withdraw a bid'});
+    const db = await readDb();
+    const p = db.proposals.find(p=>p.id===withdrawProposal[1] && p.freelancerId===actor.id);
+    if (!p) return sendJson(res,404,{error:'Proposal not found'});
+    if (!['pending','flagged'].includes(p.status)) return sendJson(res,409,{error:'Only outstanding proposals can be withdrawn'});
+    p.status='withdrawn';p.notified=true;
+    const job=db.jobs.find(j=>j.id===p.jobId);
+    await writeDb(db);live.publish([actor.id,job?.clientId].filter(Boolean));
+    return sendJson(res,200,{status:p.status});
   }
 
   // /api/jobs/:id (GET)
@@ -592,7 +705,7 @@ async function handleRequest(req, res, pathname) {
       return sendJson(res, 404, { error: 'Proposal not found' });
     }
     const freelancer = db.users.find((entry) => entry.id === proposal.freelancerId);
-    if (job.flagged || proposal.flagged || proposal.status !== 'pending' || !freelancer || freelancer.banned) {
+    if (job.flagged || proposal.flagged || proposal.status !== 'pending' || !freelancer || freelancer.banned || freelancer.role !== 'freelancer') {
       return sendJson(res, 409, { error: 'This proposal is unavailable' });
     }
     // Accept this proposal and reject others.  Mark all as not notified so freelancers can see updates.
@@ -1494,6 +1607,45 @@ async function handleRequest(req, res, pathname) {
   // -------------------------------------------------
   // Post (gig social) routes
 
+  // Separate staff queue, with the same administrator/moderator boundary as
+  // existing moderation. Public users cannot read or alter hidden content.
+  if (pathname === '/api/staff/forum' && req.method === 'GET') {
+    const actor = await authenticate(req);
+    if (!actor || (actor.role!=='admin' && !actor.moderator)) return sendJson(res,403,{error:'Staff access required'});
+    const db=await readDb();
+    const all=new URL(req.url,'http://localhost').searchParams.get('status')==='all';
+    const records=[...db.posts.map(p=>({...p,kind:'discussion',postId:p.id})),...db.postComments.map(c=>({...c,kind:'reply',postId:c.postId}))]
+      .filter(item=>all||item.flagged).map(({id,postId,kind,title,content,flagged,createdAt,userId})=>({id,postId,kind,title,content,flagged,createdAt,userId}));
+    records.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)||String(b.id).localeCompare(String(a.id)));
+    return sendJson(res,200,records);
+  }
+  const forumModeration=pathname.match(/^\/api\/staff\/forum\/(discussion|reply)\/([^/]+)\/moderation$/);
+  if(forumModeration && req.method==='PUT'){
+    const actor=await authenticate(req);
+    if(!actor||(actor.role!=='admin'&&!actor.moderator))return sendJson(res,403,{error:'Staff access required'});
+    const {flagged}=getBody();
+    if(typeof flagged!=='boolean')return sendJson(res,400,{error:'Choose hide or restore'});
+    const db=await readDb();
+    const item=(forumModeration[1]==='discussion'?db.posts:db.postComments).find(x=>x.id===forumModeration[2]);
+    if(!item)return sendJson(res,404,{error:'Discussion or reply not found'});
+    item.flagged=flagged;
+    await writeDb(db);
+    return sendJson(res,200,{id:item.id,flagged});
+  }
+  const replyReport=pathname.match(/^\/api\/posts\/([^/]+)\/comments\/([^/]+)\/report$/);
+  if(replyReport && req.method==='POST'){
+    const actor=await authenticate(req);
+    if(!actor)return sendJson(res,401,{error:'Sign in to report'});
+    const db=await readDb();
+    const post=db.posts.find(p=>p.id===replyReport[1]);
+    const reply=db.postComments.find(c=>c.postId===replyReport[1]&&c.id===replyReport[2]);
+    if(!post||!reply||post.flagged||reply.flagged)return sendJson(res,404,{error:'Reply not available'});
+    if(reply.userId===actor.id)return sendJson(res,400,{error:'You cannot report your own reply'});
+    reply.flagged=true;
+    await writeDb(db);
+    return sendJson(res,200,{ok:true});
+  }
+
   // GET /api/posts - list posts sorted by newest first.  Non-admin/moderator users
   // see only unflagged posts.
   if (pathname === '/api/posts' && req.method === 'GET') {
@@ -1504,8 +1656,21 @@ async function handleRequest(req, res, pathname) {
     if (!currentUser || (currentUser.role !== 'admin' && !currentUser.moderator)) {
       posts = posts.filter((p) => !p.flagged);
     }
-    posts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    return sendJson(res, 200, posts);
+    const params = new URL(req.url, 'http://localhost').searchParams;
+    const query = (params.get('q') || '').slice(0,160).trim().toLowerCase();
+    const category = params.get('category') || '';
+    if (category && !FORUM_CATEGORIES.includes(category)) return sendJson(res, 400, {error:'Unknown discussion category'});
+    const staffViewer = currentUser?.role === 'admin' || currentUser?.moderator;
+    const replyCounts = new Map();
+    for (const comment of db.postComments) {
+      if (!comment.flagged || staffViewer) replyCounts.set(comment.postId,(replyCounts.get(comment.postId)||0)+1);
+    }
+    posts = posts.filter(p => (!category || (p.category || 'General') === category) &&
+      (!query || [p.title,p.content].some(v=>String(v||'').toLowerCase().includes(query))));
+    const byReplies = params.get('sort') === 'replies';
+    posts.sort((a,b) => (byReplies ? (replyCounts.get(b.id)||0)-(replyCounts.get(a.id)||0) : 0) ||
+      new Date(b.createdAt)-new Date(a.createdAt) || String(b.id).localeCompare(String(a.id)));
+    return sendJson(res, 200, posts.map(p=>({...p,category:p.category||'General',replyCount:replyCounts.get(p.id)||0})));
   }
 
   // POST /api/posts - create a new post.  Requires authentication.  Accepts
@@ -1516,17 +1681,21 @@ async function handleRequest(req, res, pathname) {
       return sendJson(res, 401, { error: 'Unauthorised' });
     }
     try {
-      const { content, imageBase64, imageAlt } = await getBody();
-      if (!content || typeof content !== 'string' || !content.trim()) {
+      const { content, imageBase64, imageAlt, title, category = 'General' } = await getBody();
+      if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 160)) return sendJson(res,400,{error:'Enter a discussion title up to 160 characters'});
+      if (!FORUM_CATEGORIES.includes(category)) return sendJson(res,400,{error:'Choose a discussion category'});
+      if (!content || typeof content !== 'string' || !content.trim() || content.length > 6000) {
         return sendJson(res, 400, { error: 'Content is required' });
       }
       const db = await readDb();
-      const flagged = containsBannedWords(content);
+      const flagged = containsBannedWords(content) || containsBannedWords(title);
       const imagePath = await saveImage(imageBase64);
       if (imageBase64 && !imagePath) return sendJson(res, 400, { error: 'Choose a PNG, JPEG or WebP image up to 5 MB' });
       const post = {
         id: generateId(),
         userId: currentUser.id,
+        ...(title ? {title:title.trim()} : {}),
+        category,
         content: content.trim(),
         image: imagePath,
         ...(imagePath && typeof imageAlt === 'string' ? { imageAlt: imageAlt.trim().slice(0, 240) } : {}),
@@ -1577,7 +1746,7 @@ async function handleRequest(req, res, pathname) {
     }
     try {
       const { content } = await getBody();
-      if (!content || typeof content !== 'string' || !content.trim()) {
+      if (!content || typeof content !== 'string' || !content.trim() || content.length > 4000) {
         return sendJson(res, 400, { error: 'Content is required' });
       }
       const db = await readDb();

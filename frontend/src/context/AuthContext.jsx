@@ -75,12 +75,40 @@ export function AuthProvider({ children }) {
       if (!res.ok) {
         return data.error || 'Registration failed'
       }
+      if (data.verificationRequired) return data
       localStorage.setItem('token', data.token)
       setUser(data.user)
       return null
     } catch (err) {
       return 'Registration failed'
     }
+  }
+
+  async function verifyEmail(challengeId, code) {
+    try {
+      const res = await fetch('/api/auth/verify-email', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({challengeId,code})})
+      const data = await res.json()
+      if (!res.ok) return data.error || 'Verification failed'
+      localStorage.setItem('token',data.token)
+      setUser(data.user)
+      return null
+    } catch { return 'Verification failed. Try again.' }
+  }
+  async function resendCode(challengeId) {
+    try {
+      const res = await fetch('/api/auth/resend-code', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({challengeId})})
+      const data = await res.json()
+      return res.ok ? data : data.error || 'Could not resend code'
+    } catch { return 'Could not resend code. Try again.' }
+  }
+  async function changeAccountType(role,password) {
+    try {
+      const res = await fetch('/api/auth/account-type',{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('token')},body:JSON.stringify({role,password})})
+      const data = await res.json()
+      if (!res.ok) return data.error || 'Account type could not be changed'
+      setUser(previous=>previous?{...previous,role:data.role}:previous)
+      return null
+    } catch { return 'Account type could not be changed' }
   }
 
   // Helper to log in.  Accepts email and password.  On success stores
@@ -143,7 +171,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, register, login, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, loading, register, verifyEmail, resendCode, changeAccountType, login, logout, updateProfile }}>
       {children}
     </AuthContext.Provider>
   )

@@ -6,8 +6,8 @@ export const REVIEW_PREVIEW = import.meta.env.VITE_GOGIG_REVIEW_PREVIEW === 'tru
 export const PUBLIC_TEST = import.meta.env.VITE_GOGIG_PUBLIC_TEST === 'true'
 export const PUBLIC_SHOWCASE = REVIEW_PREVIEW && import.meta.env.VITE_GOGIG_PUBLIC_SHOWCASE === 'true'
 export const defaultPolicy = Object.freeze({
-  version: 'draft-2026-12-28-1', status: 'draft', entityName: '', jurisdiction: '',
-  address: '', registrationNumber: '', supportEmail: '', privacyEmail: '', paymentMode: 'demo', storageMode: 'local-json'
+  version: 'draft-2026-12-29-2', status: 'draft', entityName: '', jurisdiction: '',
+  address: '', registrationNumber: '', supportEmail: '', privacyEmail: '', paymentMode: 'demo', storageMode: 'local-json', emailVerificationRequested:false, emailVerificationAvailable:false
 })
 const SiteContext = createContext(defaultPolicy)
 export function SiteProvider({ children }) {
