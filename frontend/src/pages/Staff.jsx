@@ -2,12 +2,13 @@ import React from 'react'
 import { Link, NavLink, Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Skeleton from '../components/Skeleton'
+import ThemeControl from '../components/ThemeControl'
 import logo from '../assets/logo.webp'
 
 export function StaffHeader() {
   const {user,logout}=useAuth()
   const staff=user?.role==='admin'||user?.moderator
-  return <header className="header-glass"><div className="container py-4 flex items-center justify-between flex-wrap gap-4"><Link to="/" className="text-xl font-bold flex flex-wrap items-center gap-2"><img src={logo} width={32} height={32} alt="" className="w-8 h-8 rounded shrink-0" />GoGig · Staff workspace</Link><nav aria-label="Staff navigation" className="flex flex-wrap gap-4 items-center">{staff&&<>{user.role==='admin'&&<NavLink className="nav-link" to="/staff/admin">Administration</NavLink>}<NavLink className="nav-link" to="/staff/moderation">Moderation</NavLink><NavLink className="nav-link" to="/staff/services">Service listings</NavLink><NavLink className="nav-link" to="/staff/tickets">Support queue</NavLink><button onClick={logout}>Log out</button></>}<Link className="underline" to="/">Marketplace</Link></nav></div></header>
+  return <header className="header-glass"><div className="container py-4 flex items-center justify-between flex-wrap gap-4"><Link to="/" className="text-xl font-bold flex flex-wrap items-center gap-2"><img src={logo} width={32} height={32} alt="" className="w-8 h-8 rounded shrink-0" />GoGig · Staff workspace</Link><nav aria-label="Staff navigation" className="site-nav flex flex-wrap gap-4 items-center">{staff&&<>{user.role==='admin'&&<NavLink className="nav-link" to="/staff/admin">Administration</NavLink>}<NavLink className="nav-link" to="/staff/moderation">Moderation</NavLink><NavLink className="nav-link" to="/staff/services">Service listings</NavLink><NavLink className="nav-link" to="/staff/tickets">Support queue</NavLink><button className="btn-secondary" onClick={logout}>Log out</button></>}<Link className="nav-link" to="/">Marketplace</Link><ThemeControl /></nav></div></header>
 }
 export function StaffGate({admin=false,children}) {
   const {user,loading}=useAuth()

@@ -31,7 +31,7 @@ export default function Signup() {
     } finally { setBusy(false) }
   }
   return <div className='max-w-md mx-auto card'>
-    <h1 className='text-xl font-semibold mb-4'>Join GoGig</h1>
+    <h1 className='text-2xl font-semibold mb-4'>Join GoGig</h1>
     <p className='mb-4'>{PUBLIC_TEST ? 'Use a fictional display name, an invented login ending in @example.test, and a new password you never use elsewhere. Do not enter real personal information.' : 'Create a test account. Optional public profile details can be added later; do not enter sensitive information.'}</p>
     {error && <p role='alert' className='text-red-600 mb-2'>{error}</p>}
     <form onSubmit={handleSubmit} className='space-y-4'>
@@ -49,5 +49,6 @@ export default function Signup() {
       </fieldset>
       <button type='submit' disabled={busy} className='w-full btn-indigo'>{busy ? 'Creating account…' : 'Create test account'}</button>
     </form>
+    <p className='text-sm mt-5 text-gray-600'>Already have an account? <Link className='home-text-link' to='/login'>Log in</Link></p>
   </div>
 }
