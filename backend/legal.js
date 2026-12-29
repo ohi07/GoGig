@@ -1,5 +1,6 @@
+const verification = require('./verification');
 // Only public, operator-supplied configuration is exposed. Never put secrets here.
-const POLICY_VERSION = 'draft-2026-12-28-1';
+const POLICY_VERSION = 'draft-2026-12-29-2';
 const text = key => (process.env[key] || '').trim();
 const email = key => {
   const value = text(key);
@@ -18,6 +19,7 @@ function sitePolicy() {
     storageMode: process.env.DATABASE_URL ? 'postgresql' : 'local-json',
     supportEmail, privacyEmail, paymentMode: process.env.PAYMENT_MODE || 'demo',
     requireAcknowledgment: process.env.GOGIG_REQUIRE_POLICY_ACK === '1',
+    emailVerificationRequested: verification.requested(), emailVerificationAvailable: verification.available(),
   };
 }
 function validateAcknowledgment(body) {

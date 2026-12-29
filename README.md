@@ -21,13 +21,13 @@ GoGig brings freelance services, project-based hiring, and professional networki
 
 | Marketplace | Community & operations |
 | --- | --- |
-| Freelancer service listings and client requests | Professional profiles and community feed |
-| Job postings, proposals and offer acceptance | Posts, comments, reactions and direct messaging |
+| Freelancer service listings and client requests | Professional profiles and categorised discussion forum |
+| Job postings, proposals and offer acceptance | Discussion topics, replies, reactions and direct messaging |
 | Orders, delivery tracking and completion | Inbox and notifications |
 | Simulated checkout and receipts | Categorized support tickets |
-| Search, filtering and paginated listings | Dedicated admin and moderator workspaces |
+| Search, filtering and paginated listings | Dedicated admin, forum moderation and support workspaces |
 
-The application also includes responsive layouts, light and dark themes, role-based access control, hashed passwords, optimized image uploads, and policy and privacy disclosures.
+The application also includes responsive layouts, light and dark themes, role-based access control, hashed passwords, self-service account-type switching, optional email-code verification, optimized image uploads, and policy and privacy disclosures.
 
 ## Technology
 
@@ -73,7 +73,7 @@ Copy `backend/.env.example` to `backend/.env` to customize your local configurat
 | `DATABASE_URL` | Optional PostgreSQL connection |
 | `REDIS_URL` | Optional public-listing cache |
 
-For PostgreSQL initialization, deployment settings, and staff account setup, see the [deployment guide](docs/public-test-marketplace.md) and [database documentation](docs/postgres-backend.md). Keep credentials in environment variables and never commit them.
+For PostgreSQL initialization, deployment settings, and staff account setup, see the [deployment guide](docs/public-test-marketplace.md) and [database documentation](docs/postgres-backend.md). For email verification and forum configuration, see the [account and forum guide](docs/verified-accounts-and-forum.md). Real-email registration is disabled in the public alpha until a verified transactional sender and reviewed contact details are configured. Keep credentials in environment variables and never commit them.
 
 ### Tests
 
@@ -88,9 +88,12 @@ See [performance and UI verification](docs/performance-ui-audit.md) for responsi
 
 - [x] Freelance service catalog and project hiring
 - [x] Private service requests, proposals, orders, and delivery
-- [x] Professional profiles, social feed, messaging, and support
+- [x] Professional profiles, discussion forum, messaging, and support
+- [x] Safe client/freelancer account-type switching
+- [x] Optional email-code verification (requires sender configuration)
 - [x] Staff administration and moderation
 - [x] Persistent PostgreSQL-backed public alpha
+- [ ] Enable verified real-email registration after provider setup and operational review
 - [ ] Professional connections and following
 - [ ] Service packages, portfolios, and richer discovery
 - [ ] End-to-end hosted workflow tests and scalability improvements

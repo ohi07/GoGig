@@ -1,7 +1,7 @@
 # Connected GoGig public test
 
 This is a non-commercial public test, not legal approval or a commercial launch.
-Use fictional names and addresses under @example.test. Demo payments only.
+Use fictional names and addresses under @example.test while verification is disabled. Demo payments only. See [verified accounts and forum](verified-accounts-and-forum.md) for opt-in email delivery setup; do not enable real-email collection before operator and privacy review.
 No live payment processing, payouts, real employment offers or guarantees.
 The production database is isolated from Preview; use a separate non-owner
 runtime role granted only table read/write privileges, not schema creation.
@@ -17,9 +17,9 @@ Without those flags and PostgreSQL, hosted production API remains disabled.
 - /service-requests: participant-only request instructions and acceptance,
   cancellation or rejection. Acceptance atomically creates the existing job,
   proposal and order; it does not expose a private request as a public job.
-- /community: social feed; existing profiles, posts, reactions, comments,
+- /forum and /community: searchable categorized forum; existing profiles, posts, reactions, comments,
   messages, inbox and notifications retained.
-- /staff/admin, /staff/moderation, /staff/services, /staff/tickets:
+- /staff/admin, /staff/moderation, /staff/services, /staff/forum, /staff/tickets:
   role-gated staff workspace; category queue and hide/restore service listings.
   API authorization remains the authority; no public staff credential.
 - /tickets: categorized general, account, job, service, order, demo payment,
@@ -34,4 +34,4 @@ Review retention, deletion/export, spam/abuse controls and hosting quotas
 before opening to larger audiences; migrate snapshot storage to normalized
 relational tables before meaningful scale. Legal entity, applicable laws,
 support contact, IP provenance, age/eligibility and commercial policies require
-operator and qualified counsel review. Test users must not submit actual PII.
+operator and qualified counsel review. Test users must not submit actual PII other than a verified sign-in email when opt-in verification is configured.

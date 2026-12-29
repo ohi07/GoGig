@@ -70,7 +70,7 @@ export default function Navbar() {
       <nav id='market-navigation' aria-label='Main navigation' className='site-nav' data-open={open}>
         <NavLink to='/jobs' className='nav-link'>Find work</NavLink>
         <NavLink to='/services' className='nav-link'>Service gigs</NavLink>
-        <NavLink to='/community' className='nav-link'>Community</NavLink>
+        <NavLink to='/forum' className='nav-link'>Forum</NavLink>
         <div className='nav-account'>
           {user ? <>
             <NavLink to='/dashboard' className='nav-link'>Dashboard</NavLink>
@@ -95,6 +95,7 @@ export default function Navbar() {
         <NavLink to='/notifications' className='nav-link'>Notifications <InboxBadge count={notifCount} /></NavLink>
         <NavLink to='/tickets' className='nav-link'>Support</NavLink>
         <NavLink to={`/profile/${user.id}`} className='nav-link'>Profile</NavLink>
+        <NavLink to='/account/settings' className='nav-link'>Account settings</NavLink>
         {user.role === 'admin' && <NavLink to='/staff/admin' className='nav-link'>Staff admin</NavLink>}
         {user.moderator && user.role !== 'admin' && <NavLink to='/staff/moderation' className='nav-link'>Moderation</NavLink>}
         <button type='button' onClick={handleLogout} className='btn-secondary'>Log out</button>

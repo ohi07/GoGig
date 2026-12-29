@@ -18,6 +18,8 @@ export default function Dashboard() {
   const [receivedProposals, setReceivedProposals] = useState([])
   const [userMap, setUserMap] = useState({})
   const [loading, setLoading] = useState(true)
+  const [actionError,setActionError]=useState(''),[actionBusy,setActionBusy]=useState(false),[refresh,setRefresh]=useState(0)
+  async function settleListing(path,question){if(actionBusy||!window.confirm(question))return;setActionError('');setActionBusy(true);try{const response=await fetch(path,{method:'PUT',headers:{Authorization:'Bearer '+localStorage.getItem('token')}});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not update listing');setRefresh(v=>v+1)}catch(e){setActionError(e.message)}finally{setActionBusy(false)}}
 
   useEffect(() => {
     async function load() {
@@ -94,7 +96,7 @@ export default function Dashboard() {
     if (user) {
       load()
     }
-  }, [user])
+  }, [user,refresh])
 
   if (!user) {
     return <p className='text-center'>Please log in to view your dashboard.</p>
@@ -114,8 +116,9 @@ export default function Dashboard() {
     <div className='space-y-8'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div><h1 className='text-3xl font-bold'>Dashboard</h1><p className='mt-1 text-gray-600'>{user.role === 'client' ? 'Manage your jobs, proposals and service requests.' : user.role === 'freelancer' ? 'Manage your services, proposals and orders.' : 'Manage your account and staff workspace.'}</p></div>
-        <div className='flex flex-wrap gap-2'><Link className='btn-secondary' to='/orders'>View orders</Link><Link className='btn-secondary' to='/service-requests'>Requests</Link>{user.role === 'client' && <Link className='btn-indigo' to='/gigs/create'>Post a job</Link>}{user.role === 'freelancer' && <Link className='btn-indigo' to='/services?create=1'>Publish a gig</Link>}{user.role === 'admin' && <Link className='btn-indigo' to='/staff/admin'>Staff admin</Link>}</div>
+        <div className='flex flex-wrap gap-2'><Link className='btn-secondary' to='/account/settings'>Account settings</Link><Link className='btn-secondary' to='/orders'>View orders</Link><Link className='btn-secondary' to='/service-requests'>Requests</Link>{user.role === 'client' && <Link className='btn-indigo' to='/gigs/create'>Post a job</Link>}{user.role === 'freelancer' && <Link className='btn-indigo' to='/services?create=1'>Publish a gig</Link>}{user.role === 'admin' && <Link className='btn-indigo' to='/staff/admin'>Staff admin</Link>}</div>
       </div>
+      {actionError&&<p role='alert' className='text-red-600'>{actionError}</p>}
       {loading && <Skeleton label='Loading dashboard' />}
       {!loading && user.role === 'client' && (
         <div className='space-y-8'>
@@ -146,6 +149,7 @@ export default function Dashboard() {
                     <p className='font-semibold' style={{ color: 'var(--primary)' }}>
                       {formatCurrency(job.currency, job.budget)}
                     </p>
+                    {['open','flagged'].includes(job.status)&&!job.assignedFreelancerId&&<button className='btn-secondary text-sm' disabled={actionBusy} onClick={()=>settleListing('/api/jobs/'+job.id+'/close','Close this unassigned job? Outstanding proposals will be rejected.')}>Close job</button>}
                     {/* Show chat link if job is assigned to a freelancer */}
                     {job.status === 'assigned' && (
                       <Link
@@ -201,6 +205,7 @@ export default function Dashboard() {
                     <span className='ml-2 text-xs' style={{ color: p.status === 'accepted' ? 'var(--success)' : 'var(--danger)' }}>(new)</span>
                   )}
                 </p>
+                {['pending','flagged'].includes(p.status)&&<button className='btn-secondary text-sm mt-2' disabled={actionBusy} onClick={()=>settleListing('/api/proposals/'+p.id+'/withdraw','Withdraw this proposal?')}>Withdraw proposal</button>}
                 {/* Chat link for accepted proposals */}
                 {p.status === 'accepted' && (
                   <Link

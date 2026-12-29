@@ -78,14 +78,14 @@ export default function Home() {
       <div className='market-hero-panel' aria-label='Marketplace actions'>
         <Link className='market-hero-option' to='/services'><strong>Hire by service</strong><span>Browse gigs and request a service →</span></Link>
         <Link className='market-hero-option' to={canPost ? '/gigs/create' : '/jobs'}><strong>{canPost ? 'Post a job' : 'Find your next project'}</strong><span>Connect clients and freelancers →</span></Link>
-        <Link className='market-hero-option' to='/community'><strong>Grow your network</strong><span>Share updates and discover people →</span></Link>
+        <Link className='market-hero-option' to='/forum'><strong>Grow your network</strong><span>Share updates and discover people →</span></Link>
       </div>
     </section>
     <section aria-label='Service categories' className='flex flex-wrap items-center gap-3'>
       <h2 className='font-semibold mr-2'>Explore services</h2>
       {categories.map(label => <Link key={label} to={`/services?category=${encodeURIComponent(label)}`} className='home-chip'>{label}</Link>)}
     </section>
-    <ListingSection title='Open jobs' path='/jobs' list={jobs} empty={<><p className='font-semibold'>No open jobs yet.</p><p className='text-gray-600'>{canPost ? 'Post a project to connect with freelancers.' : 'Check back later or explore the community.'}</p><Link className='btn-secondary' to={canPost ? '/gigs/create' : '/community'}>{canPost ? 'Post a job' : 'Explore the community'}</Link></>}>
+    <ListingSection title='Open jobs' path='/jobs' list={jobs} empty={<><p className='font-semibold'>No open jobs yet.</p><p className='text-gray-600'>{canPost ? 'Post a project to connect with freelancers.' : 'Check back later or explore the community.'}</p><Link className='btn-secondary' to={canPost ? '/gigs/create' : '/forum'}>{canPost ? 'Post a job' : 'Explore the community'}</Link></>}>
       {gig => <GigCard key={gig.id} gig={gig} />}
     </ListingSection>
     <ListingSection title='Service gigs' path='/services' list={services} empty={<><p className='font-semibold'>No services published yet.</p><p className='text-gray-600'>Explore services as freelancers publish their listings.</p><Link className='btn-secondary' to={user?.role === 'freelancer' ? '/services?create=1' : user ? '/jobs' : '/signup'}>{user?.role === 'freelancer' ? 'Publish a gig' : user ? 'Browse jobs' : 'Create an account'}</Link></>}>

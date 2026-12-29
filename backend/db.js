@@ -10,6 +10,7 @@ const dbFile = process.env.GOGIG_DB_FILE
 const collections = [
   'users', 'jobs', 'proposals', 'tokens', 'messages', 'dms', 'posts',
   'postComments', 'reviews', 'tickets', 'ticketMessages', 'orders', 'services', 'serviceRequests',
+  'pendingRegistrations', 'verificationSends',
 ];
 
 function normalize(data) {
@@ -58,6 +59,8 @@ async function readDb() {
 }
 
 async function writeDb(data) {
+  // Remove expired verification records during ordinary successful writes too.
+  require('./verification').clean(data,Date.now());
   if (postgres.enabled) {
     const scope = requestData.getStore();
     if (!scope?.client || !scope.mutation || scope.committed || scope.data !== data) {

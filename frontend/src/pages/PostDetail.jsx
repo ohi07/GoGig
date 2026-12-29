@@ -23,6 +23,8 @@ export default function PostDetail() {
   const [content, setContent] = useState('')
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
+  const [reportNotice,setReportNotice]=useState('')
+  async function reportReply(replyId){try{const res=await fetch('/api/posts/'+id+'/comments/'+replyId+'/report',{method:'POST',headers:{Authorization:'Bearer '+localStorage.getItem('token')}});if(!res.ok){const data=await res.json();throw new Error(data.error||'Report failed')}setComments(old=>old.filter(c=>c.id!==replyId));setReportNotice('Reply reported for staff review.')}catch(e){setMessage(e.message)}}
 
   const locks = useRef(new Set())
   const [pending, setPending] = useState({})
@@ -179,6 +181,7 @@ export default function PostDetail() {
 
   return (
     <div className='max-w-3xl mx-auto space-y-6'>
+      <Link className='home-text-link' to='/forum'>Back to forum</Link>
       <div
         className='card p-4'
         onDoubleClick={() => {
@@ -218,7 +221,8 @@ export default function PostDetail() {
             </span>
           </div>
         </div>
-        <p style={{ color: 'var(--text)' }}>{post.content}</p>
+        <span className='listing-category'>{post.category||'General'}</span>
+        <h1 className='text-2xl sm:text-3xl font-bold my-3'>{post.title||'Community discussion'}</h1><p className='whitespace-pre-wrap'>{post.content}</p>
         {imageSrc && (
           <ResponsiveImage
             src={imageSrc}
@@ -261,10 +265,11 @@ export default function PostDetail() {
         </div>
       </div>
 
+      {reportNotice&&<p role='status' className='text-gray-600'>{reportNotice}</p>}
       {reactionError && <p role='alert' className='text-red-600'>{reactionError}</p>}
       {/* Comments section */}
       <div className='card p-4'>
-        <h3 className='text-lg font-semibold mb-2'>Comments</h3>
+        <h3 className='text-lg font-semibold mb-2'>Replies</h3>
         {comments.length === 0 && (
           <p className='text-gray-500'>No comments yet. {user ? 'Add the first comment below.' : <Link className='underline' to='/login'>Sign in to comment</Link>}</p>
         )}
@@ -298,6 +303,7 @@ export default function PostDetail() {
                   </span>
                 </div>
                 <p className='text-sm' style={{ color: 'var(--text)' }}>{c.content}</p>
+                {user&&user.id!==c.userId&&!c.flagged&&<button type='button' className='text-sm home-text-link mt-2' onClick={()=>reportReply(c.id)}>Report reply</button>}
                 {user && (
                   <button
                     type='button'
